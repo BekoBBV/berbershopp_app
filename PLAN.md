@@ -28,7 +28,7 @@ University project · 2 people (you + Claude) · target: ~1 week
 |---|---|---|
 | Design | **Figma** (design system + desktop 1440 / mobile 390) | Same workflow as your Bozhikov project |
 | Frontend | **React + TypeScript + Vite + Tailwind CSS**, React Router | Same stack as your last Figma → code export |
-| Backend | **Spring Boot 4.1, Java 17 target** (runs on your JDK 19; Maven wrapper) — Spring Web, Spring Data MongoDB, Spring Security, Validation, Mail | Your choice |
+| Backend | **Spring Boot 4.1, Java 17 target** (built and run with OpenJDK 27 in IntelliJ; Maven wrapper) — Spring Web, Spring Data MongoDB, Spring Security, Validation, Mail | Your choice |
 | Database | **MongoDB** — Atlas free cluster (or local Community Server) | Your choice; Atlas needs no install |
 | Admin auth | Spring Security, BCrypt password + JWT | Only admins log in |
 | Email | Spring Mail → Mailtrap / Gmail SMTP test account | Booking confirmation with the code |
