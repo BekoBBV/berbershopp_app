@@ -1,0 +1,102 @@
+import type { ApiErrorBody, LoginResponse } from "./types"
+
+/**
+ * Talks to the Spring Boot API. In development Vite forwards /api to
+ * http://localhost:8080 (see vite.config.ts). Pages call e.g. api("/services").
+ */
+const BASE_URL = "/api"
+
+/** An error answer from the API. `detail` (the message) is shown to the user. */
+export class ApiError extends Error {
+  status: number
+  errors?: Record<string, string>
+  constructor(body: ApiErrorBody) {
+    super(body.detail)
+    this.name = "ApiError"
+    this.status = body.status
+    this.errors = body.errors
+  }
+}
+
+const sessionKey = "fade-street-staff-session"
+
+/** The signed-in staff member, if any (kept in this browser only). */
+export const getSession = (): LoginResponse | null => {
+  try {
+    return JSON.parse(
+      localStorage.getItem(sessionKey) || "null",
+    ) as LoginResponse | null
+  } catch {
+    return null
+  }
+}
+
+export const clearSession = () => {
+  try {
+    localStorage.removeItem(sessionKey)
+  } catch {
+    // Storage blocked: nothing to clear
+  }
+}
+
+const saveSession = (session: LoginResponse) => {
+  try {
+    localStorage.setItem(sessionKey, JSON.stringify(session))
+  } catch {
+    // Storage blocked: the user stays signed in until the page reloads
+  }
+}
+
+export async function api<T>(
+  path: string,
+  options: RequestInit & { token?: string } = {},
+): Promise<T> {
+  const { token, headers, ...init } = options
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}${path.replace(/^\/api/, "")}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+    })
+  } catch {
+    throw new ApiError({
+      status: 0,
+      title: "Network error",
+      detail: "Can't reach Fade Street right now. Check your connection and try again.",
+    })
+  }
+
+  const text = await response.text()
+  const body = text ? safeJson(text) : undefined
+
+  if (!response.ok) {
+    if (response.status === 401) clearSession()
+    const problem = body as Partial<ApiErrorBody> | undefined
+    throw new ApiError({
+      status: response.status,
+      title: problem?.title || response.statusText,
+      detail:
+        problem?.detail ||
+        (response.status === 401
+          ? "Please sign in again."
+          : "Something went wrong. Please try again."),
+      errors: problem?.errors,
+    })
+  }
+
+  if (path.startsWith("/auth/login") && body) saveSession(body as LoginResponse)
+  return body as T
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}

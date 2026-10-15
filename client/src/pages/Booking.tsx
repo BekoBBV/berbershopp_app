@@ -1,0 +1,614 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  Clock3,
+  Copy,
+  KeyRound,
+  MapPin,
+  ShieldCheck,
+  SprayCan,
+} from "lucide-react"
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router"
+import { MiniDisc, SprayDisc } from "../components/brand"
+import {
+  AppLink,
+  BareButton,
+  Button,
+  Checkbox,
+  Eyebrow,
+  Heading,
+  Input,
+  Textarea,
+} from "../components/ui"
+import { useBooking } from "../features/booking/BookingContext"
+import { ApiError, api } from "../lib/api"
+import { formatAppointment, formatMoney, shop } from "../lib/data"
+import type { Availability, Barber, Booking, Service } from "../lib/types"
+
+const steps = ["Service", "Barber", "Time", "Details"]
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+function useCatalog() {
+  const [services, setServices] = useState<Service[]>([])
+  const [barbers, setBarbers] = useState<Barber[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  useEffect(() => {
+    Promise.all([api<Service[]>("/services"), api<Barber[]>("/barbers")])
+      .then(([s, b]) => {
+        setServices(s)
+        setBarbers(b)
+      })
+      .catch((reason) => setError(reason.message))
+      .finally(() => setLoading(false))
+  }, [])
+  return { services, barbers, loading, error }
+}
+function BookingHeader({ current }: { current: number }) {
+  return (
+    <header className="booking-header">
+      <AppLink to="/" className="brand">
+        FADE <span>STREET</span>
+      </AppLink>
+      <div
+        className="booking-progress"
+        aria-label={`Booking step ${current + 1} of 4`}
+      >
+        {steps.map((step, index) => (
+          <div className={index <= current ? "active" : ""} key={step}>
+            <span>{index < current ? <Check /> : index + 1}</span>
+            <b>{step}</b>
+          </div>
+        ))}
+      </div>
+      <span className="booking-count">0{current + 1}/04</span>
+    </header>
+  )
+}
+function Summary({
+  services,
+  barbers,
+}: {
+  services: Service[]
+  barbers: Barber[]
+}) {
+  const { draft } = useBooking()
+  const service = services.find((item) => item.id === draft.serviceId)
+  const barber = barbers.find((item) => item.id === draft.barberId)
+  return (
+    <aside className="booking-summary">
+      <span className="summary-label">Now playing</span>
+      <div className={`summary-disc palette-${service?.palette || "blue"}`}>
+        <span />
+      </div>
+      <Heading level={3}>Your booking</Heading>
+      <dl>
+        <div>
+          <dt>Service</dt>
+          <dd>{service?.name || "Not selected"}</dd>
+        </div>
+        <div>
+          <dt>Barber</dt>
+          <dd>
+            {draft.barberId === "any"
+              ? "First available"
+              : barber?.name || "Not selected"}
+          </dd>
+        </div>
+        <div>
+          <dt>Time</dt>
+          <dd>
+            {draft.slot
+              ? formatAppointment(draft.slot.startsAt)
+              : "Not selected"}
+          </dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd>{service ? formatMoney(service.price) : "—"}</dd>
+        </div>
+      </dl>
+      <p>
+        <ShieldCheck /> Pay at the shop. Cancel online up to 2 hours before.
+      </p>
+    </aside>
+  )
+}
+function BookingShell({
+  step,
+  children,
+  services,
+  barbers,
+}: {
+  step: number
+  children: ReactNode
+  services: Service[]
+  barbers: Barber[]
+}) {
+  return (
+    <main className="booking-page">
+      <BookingHeader current={step} />
+      <div className="booking-layout">
+        <section className="booking-content">{children}</section>
+        <Summary services={services} barbers={barbers} />
+      </div>
+    </main>
+  )
+}
+function CatalogState({ loading, error }: { loading: boolean; error: string }) {
+  if (loading)
+    return (
+      <main className="result-page">
+        <div className="spinner" />
+      </main>
+    )
+  if (error)
+    return (
+      <main className="result-page">
+        <div className="result-card">
+          <Heading level={2}>Couldn’t load the cut list.</Heading>
+          <p>{error}</p>
+          <Button onClick={() => location.reload()}>Try again</Button>
+        </div>
+      </main>
+    )
+  return null
+}
+export function ServiceStep() {
+  const { draft, update } = useBooking()
+  const navigate = useNavigate()
+  const catalog = useCatalog()
+  const state = <CatalogState loading={catalog.loading} error={catalog.error} />
+  if (catalog.loading || catalog.error) return state
+  return (
+    <BookingShell step={0} {...catalog}>
+      <Eyebrow>Step one</Eyebrow>
+      <Heading level={1}>Choose your cut.</Heading>
+      <p className="page-intro">
+        Every service reserves the same one-hour chair slot.
+      </p>
+      {catalog.services.length ? (
+        <div className="choice-grid">
+          {catalog.services.map((service) => (
+            <BareButton
+              className="choice-button"
+              onClick={() =>
+                update({ serviceId: service.id, barberId: "", slot: null })
+              }
+              key={service.id}
+            >
+              <MiniDisc
+                className={`palette-${service.palette}`}
+                label={service.label}
+                selected={draft.serviceId === service.id}
+              >
+                <div className="choice-check">
+                  {draft.serviceId === service.id ? <Check /> : null}
+                </div>
+                <div className="choice-copy">
+                  <Heading level={3}>{service.name}</Heading>
+                  <p>{service.description}</p>
+                  <strong>{formatMoney(service.price)}</strong>
+                </div>
+              </MiniDisc>
+            </BareButton>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state">
+          <Heading level={3}>No services available.</Heading>
+        </div>
+      )}
+      <div className="booking-actions">
+        <AppLink to="/" variant="ghost">
+          <ArrowLeft /> Back home
+        </AppLink>
+        <Button
+          disabled={!draft.serviceId}
+          onClick={() => navigate("/book/barber")}
+        >
+          Choose barber <ArrowRight />
+        </Button>
+      </div>
+    </BookingShell>
+  )
+}
+export function BarberStep() {
+  const { draft, update } = useBooking()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const catalog = useCatalog()
+  useEffect(() => {
+    const id = params.get("barber")
+    if (id) update({ barberId: id })
+  }, [params])
+  if (!draft.serviceId) return <Navigate to="/book/service" replace />
+  if (catalog.loading || catalog.error)
+    return <CatalogState loading={catalog.loading} error={catalog.error} />
+  return (
+    <BookingShell step={1} {...catalog}>
+      <Eyebrow>Step two</Eyebrow>
+      <Heading level={1}>Pick your chair.</Heading>
+      <p className="page-intro">Every barber offers every service.</p>
+      <div className="barber-choice-grid">
+        <BareButton
+          className={`barber-choice accent-cyan ${
+            draft.barberId === "any" ? "selected" : ""
+          }`}
+          onClick={() => update({ barberId: "any", slot: null })}
+        >
+          <SprayDisc accent="cyan" initials="ANY" />
+          <div>
+            <Heading level={3}>First available</Heading>
+            <strong>Fastest way in</strong>
+            <p>We’ll pair you with an open chair.</p>
+          </div>
+          <span className="radio">
+            {draft.barberId === "any" ? <Check /> : null}
+          </span>
+        </BareButton>
+        {catalog.barbers.map((barber) => (
+          <BareButton
+            className={`barber-choice accent-${barber.accent} ${
+              draft.barberId === barber.id ? "selected" : ""
+            }`}
+            onClick={() => update({ barberId: barber.id, slot: null })}
+            key={barber.id}
+          >
+            <SprayDisc
+              accent={barber.accent}
+              initials={initials(barber.name)}
+            />
+            <div>
+              <Heading level={3}>{barber.name}</Heading>
+              <strong>{barber.specialty}</strong>
+              <p>{barber.bio}</p>
+            </div>
+            <span className="radio">
+              {draft.barberId === barber.id ? <Check /> : null}
+            </span>
+          </BareButton>
+        ))}
+      </div>
+      <div className="booking-actions">
+        <AppLink to="/book/service" variant="ghost">
+          <ArrowLeft /> Service
+        </AppLink>
+        <Button
+          disabled={!draft.barberId}
+          onClick={() => navigate("/book/time")}
+        >
+          Find a time <ArrowRight />
+        </Button>
+      </div>
+    </BookingShell>
+  )
+}
+export function TimeStep() {
+  const { draft, update } = useBooking()
+  const navigate = useNavigate()
+  const catalog = useCatalog()
+  const [availability, setAvailability] = useState<Availability | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const load = () => {
+    if (!draft.serviceId || !draft.barberId) return
+    setLoading(true)
+    setError("")
+    const barber = draft.barberId === "any" ? "" : `&barberId=${draft.barberId}`
+    api<Availability>(
+      `/availability?serviceId=${draft.serviceId}${barber}&days=7`,
+    )
+      .then(setAvailability)
+      .catch((reason) => setError(reason.message))
+      .finally(() => setLoading(false))
+  }
+  useEffect(load, [draft.serviceId, draft.barberId])
+  if (!draft.serviceId || !draft.barberId)
+    return <Navigate to="/book/barber" replace />
+  if (catalog.loading || catalog.error)
+    return <CatalogState loading={catalog.loading} error={catalog.error} />
+  return (
+    <BookingShell step={2} {...catalog}>
+      <Eyebrow>Step three</Eyebrow>
+      <Heading level={1}>Lock your time.</Heading>
+      <p className="page-intro">
+        Seven days at once. Times are 24-hour Europe/Sofia shop time.
+      </p>
+      {loading ? (
+        <div className="loading-panel">
+          <div className="spinner" />
+          <p>Checking the chairs…</p>
+        </div>
+      ) : null}
+      {error ? (
+        <div className="error-panel">
+          <Heading level={3}>Couldn’t load times</Heading>
+          <p>{error}</p>
+          <Button onClick={load}>Try again</Button>
+        </div>
+      ) : null}
+      {!loading && !error ? (
+        <div className="slot-days">
+          {availability?.days.map((day) => (
+            <div className="slot-day" key={day.date}>
+              <div>
+                <CalendarDays />
+                <Heading level={3}>
+                  {new Intl.DateTimeFormat("en-GB", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    timeZone: "UTC",
+                  }).format(new Date(`${day.date}T12:00:00Z`))}
+                </Heading>
+              </div>
+              {day.slots.length ? (
+                <div className="slot-grid">
+                  {day.slots.map((slot) => (
+                    <BareButton
+                      className={
+                        draft.slot?.startsAt === slot.startsAt ? "selected" : ""
+                      }
+                      onClick={() =>
+                        update({ slot: { ...slot, date: day.date } })
+                      }
+                      key={slot.startsAt}
+                    >
+                      <Clock3 /> {slot.time}
+                      {draft.barberId === "any" ? (
+                        <small>{slot.freeBarbers} chairs</small>
+                      ) : null}
+                    </BareButton>
+                  ))}
+                </div>
+              ) : (
+                <p>Fully booked</p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <div className="booking-actions">
+        <AppLink to="/book/barber" variant="ghost">
+          <ArrowLeft /> Barber
+        </AppLink>
+        <Button
+          disabled={!draft.slot}
+          onClick={() => navigate("/book/details")}
+        >
+          Add details <ArrowRight />
+        </Button>
+      </div>
+    </BookingShell>
+  )
+}
+export function DetailsStep() {
+  const { draft, update } = useBooking()
+  const navigate = useNavigate()
+  const catalog = useCatalog()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  if (!draft.serviceId || !draft.barberId || !draft.slot)
+    return <Navigate to="/book/time" replace />
+  if (catalog.loading || catalog.error)
+    return <CatalogState loading={catalog.loading} error={catalog.error} />
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setLoading(true)
+    setError("")
+    setFieldErrors({})
+    try {
+      const result = await api<Booking>("/bookings", {
+        method: "POST",
+        body: JSON.stringify({
+          serviceId: draft.serviceId,
+          barberId: draft.barberId === "any" ? null : draft.barberId,
+          date: draft.slot!.date,
+          time: draft.slot!.time,
+          customerName: draft.customer.name,
+          phone: draft.customer.phone,
+          email: draft.customer.email || null,
+          notes: draft.customer.notes || null,
+        }),
+      })
+      sessionStorage.setItem(
+        "fade-street-last-confirmation",
+        JSON.stringify(result),
+      )
+      navigate("/booking/confirmed", { state: result })
+    } catch (reason) {
+      if (reason instanceof ApiError) setFieldErrors(reason.errors || {})
+      setError(reason instanceof Error ? reason.message : "Booking failed.")
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <BookingShell step={3} {...catalog}>
+      <Eyebrow>Final step</Eyebrow>
+      <Heading level={1}>Put your name on it.</Heading>
+      <p className="page-intro">
+        Email is optional. No emails are sent from this frontend.
+      </p>
+      <form className="details-form" onSubmit={submit}>
+        <div className="form-grid">
+          <Input
+            label="Full name"
+            required
+            value={draft.customer.name}
+            error={fieldErrors.customerName}
+            onChange={(e) =>
+              update({ customer: { ...draft.customer, name: e.target.value } })
+            }
+          />
+          <Input
+            label="Phone"
+            type="tel"
+            required
+            value={draft.customer.phone}
+            error={fieldErrors.phone}
+            onChange={(e) =>
+              update({ customer: { ...draft.customer, phone: e.target.value } })
+            }
+          />
+          <Input
+            label="Email (optional)"
+            type="email"
+            value={draft.customer.email}
+            error={fieldErrors.email}
+            onChange={(e) =>
+              update({ customer: { ...draft.customer, email: e.target.value } })
+            }
+          />
+        </div>
+        <Textarea
+          label="Anything your barber should know?"
+          maxLength={300}
+          rows={4}
+          value={draft.customer.notes}
+          onChange={(e) =>
+            update({ customer: { ...draft.customer, notes: e.target.value } })
+          }
+        />
+        <Checkbox
+          className="policy-check"
+          required
+          label={
+            <span>
+              <ShieldCheck /> I understand I can cancel online up to 2 hours
+              before; payment is at the shop.
+            </span>
+          }
+        />
+        {error ? (
+          <div className="form-error">
+            <p>{error}</p>
+            {error.includes("time was just taken") ? (
+              <AppLink to="/book/time">Back to step 3</AppLink>
+            ) : null}
+            {error.includes("2 upcoming") ? (
+              <AppLink to="/cancel">Manage booking</AppLink>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="booking-actions">
+          <AppLink to="/book/time" variant="ghost">
+            <ArrowLeft /> Time
+          </AppLink>
+          <Button type="submit" loading={loading}>
+            Confirm booking <Check />
+          </Button>
+        </div>
+      </form>
+    </BookingShell>
+  )
+}
+export function Confirmation() {
+  const location = useLocation()
+  const { reset } = useBooking()
+  const [copied, setCopied] = useState(false)
+  let booking = location.state as Booking | null
+  if (!booking) {
+    try {
+      booking = JSON.parse(
+        sessionStorage.getItem("fade-street-last-confirmation") || "null",
+      )
+    } catch {
+      booking = null
+    }
+  }
+  useEffect(() => reset(), [])
+  if (!booking) return <Navigate to="/book/service" replace />
+  const current = booking
+  async function copy() {
+    await navigator.clipboard.writeText(current.code)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
+  }
+  return (
+    <main className="result-page">
+      <div className="result-card confirmation-card">
+        <div className="success-mark">
+          <Check />
+        </div>
+        <Eyebrow>Chair locked</Eyebrow>
+        <div className="paint-reveal">
+          <span className="paint-stroke" />
+          <SprayCan className="paint-can" />
+          <Heading level={1}>You’re on the list.</Heading>
+        </div>
+        <div className="receipt">
+          <div>
+            <KeyRound />
+            <span>
+              <small>Booking code</small>
+              {current.code}
+            </span>
+          </div>
+          <div>
+            <Clock3 />
+            <span>
+              <small>Date & time</small>
+              {formatAppointment(current.startsAt)}
+            </span>
+          </div>
+          <div>
+            <SprayDisc initials={initials(current.barberName)} size="sm" />
+            <span>
+              <small>Service & barber</small>
+              {current.serviceName} with {current.barberName}
+            </span>
+          </div>
+          <div>
+            <MapPin />
+            <span>
+              <small>Location</small>
+              {shop.address}
+            </span>
+          </div>
+          <div>
+            <ShieldCheck />
+            <span>
+              <small>Due at shop</small>
+              {formatMoney(current.price)}
+            </span>
+          </div>
+        </div>
+        <div className="cancellation-code">
+          <span>Booking code</span>
+          <strong>{current.code}</strong>
+          <Button variant="ghost" onClick={copy}>
+            <Copy /> {copied ? "Copied" : "Copy code"}
+          </Button>
+          <p>
+            Save this code. You’ll need it together with your phone number to
+            view or cancel your booking. Online cancellation is free until 2
+            hours before.
+          </p>
+        </div>
+        <div className="confirmation-actions">
+          <AppLink to={`/cancel?code=${current.code}`} variant="secondary">
+            Manage booking
+          </AppLink>
+          <AppLink to="/" variant="primary">
+            Back to Fade Street
+          </AppLink>
+        </div>
+      </div>
+    </main>
+  )
+}
