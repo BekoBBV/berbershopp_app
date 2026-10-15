@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import {
   CalendarX,
   Check,
@@ -7,7 +7,7 @@ import {
   MapPin,
   ShieldAlert,
 } from "lucide-react"
-import { useSearchParams } from "react-router"
+import { useLocation } from "react-router"
 import { SprayDisc } from "../components/brand"
 import {
   AppLink,
@@ -29,14 +29,16 @@ const initials = (name: string) =>
     .slice(0, 2)
 
 export function CancellationLookup() {
-  const [params] = useSearchParams()
-  const [code, setCode] = useState(params.get("code") || "")
+  // The confirmation page hands the code over in navigation state, so it never appears in the URL
+  const location = useLocation()
+  const [code, setCode] = useState(
+    (location.state as { code?: string } | null)?.code ?? "",
+  )
   const [phone, setPhone] = useState("")
   const [booking, setBooking] = useState<Booking | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  useEffect(() => setCode(params.get("code") || ""), [params])
   async function lookup(event: FormEvent) {
     event.preventDefault()
     setLoading(true)
@@ -49,7 +51,7 @@ export function CancellationLookup() {
         }),
       )
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 429)
+      if (reason instanceof ApiError && reason.code === "TOO_MANY_ATTEMPTS")
         setError("Too many attempts. Try again in 15 minutes.")
       else
         setError(

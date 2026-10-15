@@ -12,11 +12,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.barbershop.config.BookingRules;
 import com.barbershop.dto.BookingDto;
 import com.barbershop.dto.CreateBookingRequest;
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
 import com.barbershop.model.Barber;
 import com.barbershop.model.Booking;
 import com.barbershop.model.BookingStatus;
@@ -37,18 +38,20 @@ public class BookingService {
     private final AvailabilityService availability;
     private final BookingCodeGenerator codes;
     private final LookupAttemptLimiter limiter;
+    private final BookingMailer mailer;
     private final BookingRules rules;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, CatalogService catalog, BarberRepository barbers,
             AvailabilityService availability, BookingCodeGenerator codes, LookupAttemptLimiter limiter,
-            BookingRules rules, Clock clock) {
+            BookingMailer mailer, BookingRules rules, Clock clock) {
         this.bookings = bookings;
         this.catalog = catalog;
         this.barbers = barbers;
         this.availability = availability;
         this.codes = codes;
         this.limiter = limiter;
+        this.mailer = mailer;
         this.rules = rules;
         this.clock = clock;
     }
@@ -58,7 +61,7 @@ public class BookingService {
 
         Instant start = availability.toInstant(request.date(), request.time());
         if (start.isBefore(clock.instant().plus(rules.minNotice())) || !availability.isWithinBookingWindow(request.date())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bookings are possible from "
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.OUTSIDE_BOOKING_WINDOW, "Bookings are possible from "
                     + rules.minNotice().toMinutes() + " minutes ahead up to " + rules.maxDaysAhead() + " days ahead");
         }
 
@@ -66,13 +69,13 @@ public class BookingService {
         try {
             phone = PhoneNumbers.normalize(request.phone());
         } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid phone number");
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PHONE, "Please enter a valid phone number");
         }
 
         // Stops one person (or a script) from reserving lots of slots without an account
         long upcoming = bookings.countByPhoneAndStatusAndStartsAtAfter(phone, BookingStatus.BOOKED, clock.instant());
         if (upcoming >= rules.maxUpcomingPerPhone()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number already has "
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PHONE_LIMIT_REACHED, "This phone number already has "
                     + rules.maxUpcomingPerPhone() + " upcoming bookings. Please cancel one first or call the shop.");
         }
 
@@ -96,11 +99,15 @@ public class BookingService {
             booking.setCreatedAt(clock.instant());
             if (trySave(booking)) {
                 log.info("Booked {} with {} at {}", booking.getCode(), barber.getName(), start);
-                return toDto(booking, barber);
+                BookingDto dto = toDto(booking, barber);
+                if (booking.getEmail() != null) {
+                    mailer.bookingConfirmed(dto, booking.getEmail());
+                }
+                return dto;
             }
             log.info("Slot {} for {} was taken concurrently, trying next barber", start, barber.getName());
         }
-        throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time was just taken. Please pick another time.");
+        throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SLOT_UNAVAILABLE, "Sorry, that time was just taken. Please pick another time.");
     }
 
     /**
@@ -115,22 +122,26 @@ public class BookingService {
     public BookingDto cancel(String code, String phone, String clientKey) {
         Booking booking = findForCustomer(code, phone, clientKey);
         if (booking.getStatus() != BookingStatus.BOOKED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already " + booking.getStatus().name().toLowerCase().replace('_', '-'));
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.BOOKING_NOT_ACTIVE, "This booking is already " + booking.getStatus().name().toLowerCase().replace('_', '-'));
         }
         if (!clock.instant().isBefore(cancelDeadline(booking))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Online cancellation closes "
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CANCELLATION_CLOSED, "Online cancellation closes "
                     + rules.cancelCutoff().toHours() + " hours before the appointment. Please call the shop.");
         }
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancelledAt(clock.instant());
         Booking saved = bookings.save(booking);
         log.info("Cancelled {}", saved.getCode());
-        return toDto(saved, barbers.findById(saved.getBarberId()).orElse(null));
+        BookingDto dto = toDto(saved, barbers.findById(saved.getBarberId()).orElse(null));
+        if (saved.getEmail() != null) {
+            mailer.bookingCancelled(dto, saved.getEmail());
+        }
+        return dto;
     }
 
     private Booking findForCustomer(String code, String phone, String clientKey) {
         if (limiter.isBlocked(clientKey)) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
                     "Too many attempts. Please wait " + rules.lookupWindow().toMinutes() + " minutes and try again.");
         }
         String normalizedPhone;
@@ -145,7 +156,7 @@ public class BookingService {
                 .orElse(null);
         if (booking == null) {
             limiter.recordFailure(clientKey);
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No booking found for this code and phone number");
+            throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND, "No booking found for this code and phone number");
         }
         return booking;
     }
@@ -155,7 +166,7 @@ public class BookingService {
         if (barberId != null && !barberId.isBlank()) {
             Barber barber = catalog.activeBarber(barberId);
             if (!availability.isFree(barber, start)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time is not available. Please pick another time.");
+                throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SLOT_UNAVAILABLE, "Sorry, that time is not available. Please pick another time.");
             }
             return List.of(barber);
         }
@@ -168,7 +179,7 @@ public class BookingService {
                         .countStartingBetween(b.getId(), BookingStatus.BOOKED, dayStart, dayEnd)))
                 .toList();
         if (free.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, no barber is free at that time. Please pick another time.");
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SLOT_UNAVAILABLE, "Sorry, no barber is free at that time. Please pick another time.");
         }
         return free;
     }

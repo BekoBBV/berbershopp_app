@@ -31,29 +31,30 @@ const initials = (name: string) =>
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
+// Photos from Unsplash (free to use under the Unsplash License), stored locally so the site works offline
 const gallery = [
   [
-    "https://images.unsplash.com/photo-1589985494639-69e60c82cab2?auto=format&fit=crop&w=900&q=80",
+    "/gallery/shop-1.jpg",
     "Fresh haircut in the shop",
   ],
   [
-    "https://images.unsplash.com/photo-1770253980751-ba1ebc8fdf48?auto=format&fit=crop&w=900&q=80",
+    "/gallery/shop-2.jpg",
     "Barber shaping a client’s hair",
   ],
   [
-    "https://images.unsplash.com/photo-1787008541480-5c3661657fa0?auto=format&fit=crop&w=900&q=80",
+    "/gallery/shop-3.jpg",
     "Detail work in the barber chair",
   ],
   [
-    "https://images.unsplash.com/photo-1589985502143-057e63eef1c9?auto=format&fit=crop&w=900&q=80",
+    "/gallery/shop-4.jpg",
     "Finished cut",
   ],
   [
-    "https://images.unsplash.com/photo-1788985375145-81da8cc731a2?auto=format&fit=crop&w=900&q=80",
+    "/gallery/shop-5.jpg",
     "Fade Street chair and mirror",
   ],
   [
-    "https://images.unsplash.com/photo-1590360316066-357b23e0dd15?auto=format&fit=crop&w=900&q=80",
+    "/gallery/shop-6.jpg",
     "Classic barber chair",
   ],
 ]

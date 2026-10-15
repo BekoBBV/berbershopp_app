@@ -87,10 +87,24 @@ export type Availability = {
     slots: { time: string; startsAt: string; freeBarbers: number }[]
   }[]
 }
+/** Machine-readable error codes from the API (see server ErrorCode.java). */
+export type ErrorCode =
+  | "VALIDATION_FAILED"
+  | "SERVICE_NOT_FOUND"
+  | "BARBER_NOT_FOUND"
+  | "OUTSIDE_BOOKING_WINDOW"
+  | "INVALID_PHONE"
+  | "PHONE_LIMIT_REACHED"
+  | "SLOT_UNAVAILABLE"
+  | "BOOKING_NOT_FOUND"
+  | "BOOKING_NOT_ACTIVE"
+  | "CANCELLATION_CLOSED"
+  | "TOO_MANY_ATTEMPTS"
 export type ApiErrorBody = {
   status: number
   title: string
   detail: string
+  code?: ErrorCode
   errors?: Record<string, string>
 }
 export type AuthUser = {

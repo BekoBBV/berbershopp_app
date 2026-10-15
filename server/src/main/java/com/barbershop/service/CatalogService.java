@@ -4,8 +4,9 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
 import com.barbershop.model.Barber;
 import com.barbershop.model.ServiceItem;
 import com.barbershop.repository.BarberRepository;
@@ -31,17 +32,17 @@ public class CatalogService {
         return barbers.findByActiveTrueOrderBySortOrderAsc();
     }
 
-    /** @throws ResponseStatusException 404 if the service does not exist or is hidden */
+    /** @throws ApiException 404 if the service does not exist or is hidden */
     public ServiceItem activeService(String id) {
         return services.findById(id)
                 .filter(ServiceItem::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
     }
 
-    /** @throws ResponseStatusException 404 if the barber does not exist or is inactive */
+    /** @throws ApiException 404 if the barber does not exist or is inactive */
     public Barber activeBarber(String id) {
         return barbers.findById(id)
                 .filter(Barber::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Barber not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BARBER_NOT_FOUND, "Barber not found"));
     }
 }

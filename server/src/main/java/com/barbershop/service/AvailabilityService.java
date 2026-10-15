@@ -6,8 +6,11 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -51,11 +54,43 @@ public class AvailabilityService {
 
     /** Free start times for one barber on one date, in time order. */
     public List<Instant> freeStarts(Barber barber, LocalDate date) {
+        return freeStarts(barber, date, takenSlots(barber.getId(), date));
+    }
+
+    /**
+     * Free start times for one barber, or for any barber when {@code barber} is null, for
+     * {@code days} dates starting at {@code from}. Each time maps to how many barbers are free then.
+     * Loads the bookings for all barbers and days with a single query.
+     */
+    public Map<LocalDate, TreeMap<Instant, Integer>> freeStartsForDays(Barber barber, List<Barber> allBarbers,
+            LocalDate from, int days) {
+        List<Barber> barbers = barber == null ? allBarbers : List.of(barber);
+        Instant rangeStart = from.atStartOfDay(rules.timezone()).toInstant();
+        Instant rangeEnd = from.plusDays(days).atStartOfDay(rules.timezone()).toInstant();
+        Map<String, Set<Instant>> taken = new HashMap<>();
+        for (Booking b : bookings.findActiveOverlapping(barbers.stream().map(Barber::getId).toList(), rangeStart, rangeEnd)) {
+            taken.computeIfAbsent(b.getBarberId(), id -> new HashSet<>()).addAll(b.getSlots());
+        }
+
+        Map<LocalDate, TreeMap<Instant, Integer>> result = new LinkedHashMap<>();
+        for (int i = 0; i < days; i++) {
+            LocalDate date = from.plusDays(i);
+            TreeMap<Instant, Integer> free = new TreeMap<>();
+            for (Barber b : barbers) {
+                for (Instant start : freeStarts(b, date, taken.getOrDefault(b.getId(), Set.of()))) {
+                    free.merge(start, 1, Integer::sum);
+                }
+            }
+            result.put(date, free);
+        }
+        return result;
+    }
+
+    private List<Instant> freeStarts(Barber barber, LocalDate date, Set<Instant> taken) {
         if (!isWithinBookingWindow(date)) {
             return List.of();
         }
         Instant earliest = clock.instant().plus(rules.minNotice());
-        Set<Instant> taken = takenSlots(barber.getId(), date);
 
         int slotMin = (int) rules.slotLength().toMinutes();
         List<Instant> free = new ArrayList<>();
@@ -71,20 +106,6 @@ public class AvailabilityService {
             }
         }
         return free.stream().distinct().sorted().toList();
-    }
-
-    /**
-     * Free start times for one barber, or for any barber when {@code barber} is null,
-     * mapped to how many barbers are free at each time.
-     */
-    public TreeMap<Instant, Integer> freeStarts(Barber barber, List<Barber> allBarbers, LocalDate date) {
-        TreeMap<Instant, Integer> result = new TreeMap<>();
-        for (Barber b : barber == null ? allBarbers : List.of(barber)) {
-            for (Instant start : freeStarts(b, date)) {
-                result.merge(start, 1, Integer::sum);
-            }
-        }
-        return result;
     }
 
     public boolean isFree(Barber barber, Instant start) {

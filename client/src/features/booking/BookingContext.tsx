@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -62,13 +63,16 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     )
   }, [draft])
 
+  // Stable functions, so pages can list them as effect dependencies without re-running effects
+  const update = useCallback(
+    (patch: Partial<BookingDraft>) =>
+      setDraft((current) => ({ ...current, ...patch })),
+    [],
+  )
+  const reset = useCallback(() => setDraft(emptyDraft), [])
   const value = useMemo<BookingContextValue>(
-    () => ({
-      draft,
-      update: (patch) => setDraft((current) => ({ ...current, ...patch })),
-      reset: () => setDraft(emptyDraft),
-    }),
-    [draft],
+    () => ({ draft, update, reset }),
+    [draft, update, reset],
   )
 
   return (

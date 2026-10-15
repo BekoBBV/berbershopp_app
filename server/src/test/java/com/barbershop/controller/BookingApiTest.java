@@ -86,6 +86,7 @@ class BookingApiTest extends IntegrationTest {
                  "notes":"%s"}
                 """.formatted(TUESDAY, "x".repeat(301))))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors.customerName").exists())
                 .andExpect(jsonPath("$.errors.phone").exists())
                 .andExpect(jsonPath("$.errors.email").exists())
@@ -113,6 +114,23 @@ class BookingApiTest extends IntegrationTest {
     void unknownServiceIs404() throws Exception {
         mvc.perform(get("/api/availability").param("serviceId", "nope"))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SERVICE_NOT_FOUND"))
                 .andExpect(jsonPath("$.detail").value("Service not found"));
+    }
+
+    @Test
+    void takenTimeHasAMachineReadableCode() throws Exception {
+        String body = """
+                {"serviceId":"%s","barberId":"%s","date":"%s","time":"10:00","customerName":"A","phone":"%s"}
+                """;
+        String serviceId = service("Street Cut").getId();
+        String niaId = barber("Nia").getId();
+        mvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON)
+                .content(body.formatted(serviceId, niaId, TUESDAY, "0888111111")))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON)
+                .content(body.formatted(serviceId, niaId, TUESDAY, "0888222222")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"));
     }
 }

@@ -13,9 +13,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.barbershop.error.ErrorCode;
+
 /**
  * Turns validation failures into a 400 problem detail that lists each invalid field,
- * e.g. {"errors": {"phone": "must not be blank"}}, so the frontend can show it next to the input.
+ * e.g. {"code": "VALIDATION_FAILED", "errors": {"phone": "must not be blank"}},
+ * so the frontend can show it next to the input.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -27,6 +30,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ex.getBindingResult().getFieldErrors()
                 .forEach(e -> errors.putIfAbsent(e.getField(), e.getDefaultMessage()));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Please check the highlighted fields");
+        problem.setProperty("code", ErrorCode.VALIDATION_FAILED.name());
         problem.setProperty("errors", errors);
         return ResponseEntity.badRequest().body(problem);
     }

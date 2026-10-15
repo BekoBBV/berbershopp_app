@@ -54,13 +54,12 @@ public class AvailabilityController {
         LocalDate first = from == null ? availability.today() : from;
 
         List<Day> result = new ArrayList<>(days);
-        for (int i = 0; i < days; i++) {
-            LocalDate date = first.plusDays(i);
-            List<Slot> slots = availability.freeStarts(barber, everyone, date).entrySet().stream()
+        availability.freeStartsForDays(barber, everyone, first, days).forEach((date, free) -> {
+            List<Slot> slots = free.entrySet().stream()
                     .map(e -> new Slot(e.getKey().atZone(rules.timezone()).toLocalTime(), e.getKey(), e.getValue()))
                     .toList();
             result.add(new Day(date, slots));
-        }
+        });
         return new AvailabilityDto(serviceId, barber == null ? null : barber.getId(), result);
     }
 }

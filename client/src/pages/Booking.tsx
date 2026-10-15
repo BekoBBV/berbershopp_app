@@ -31,7 +31,14 @@ import {
 import { useBooking } from "../features/booking/BookingContext"
 import { ApiError, api } from "../lib/api"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
-import type { Availability, Barber, Booking, Day, Service } from "../lib/types"
+import type {
+  Availability,
+  Barber,
+  Booking,
+  Day,
+  ErrorCode,
+  Service,
+} from "../lib/types"
 
 const steps = ["Service", "Barber", "Time", "Details"]
 const weekdays: Day[] = [
@@ -242,7 +249,7 @@ export function BarberStep() {
   useEffect(() => {
     const id = params.get("barber")
     if (id) update({ barberId: id })
-  }, [params])
+  }, [params, update])
   if (!draft.serviceId) return <Navigate to="/book/service" replace />
   if (catalog.loading || catalog.error)
     return <CatalogState loading={catalog.loading} error={catalog.error} />
@@ -426,6 +433,7 @@ export function DetailsStep() {
   const catalog = useCatalog()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [errorCode, setErrorCode] = useState<ErrorCode | undefined>()
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   if (!draft.serviceId || !draft.barberId || !draft.slot)
     return <Navigate to="/book/time" replace />
@@ -435,6 +443,7 @@ export function DetailsStep() {
     event.preventDefault()
     setLoading(true)
     setError("")
+    setErrorCode(undefined)
     setFieldErrors({})
     try {
       const result = await api<Booking>("/bookings", {
@@ -456,7 +465,10 @@ export function DetailsStep() {
       )
       navigate("/booking/confirmed", { state: result })
     } catch (reason) {
-      if (reason instanceof ApiError) setFieldErrors(reason.errors || {})
+      if (reason instanceof ApiError) {
+        setErrorCode(reason.code)
+        setFieldErrors(reason.errors || {})
+      }
       setError(reason instanceof Error ? reason.message : "Booking failed.")
     } finally {
       setLoading(false)
@@ -467,7 +479,8 @@ export function DetailsStep() {
       <Eyebrow>Final step</Eyebrow>
       <Heading level={1}>Put your name on it.</Heading>
       <p className="page-intro">
-        Email is optional. No emails are sent from this frontend.
+        Add your email (optional) and we’ll send your confirmation and booking
+        code there too.
       </p>
       <form className="details-form" onSubmit={submit}>
         <div className="form-grid">
@@ -522,10 +535,10 @@ export function DetailsStep() {
         {error ? (
           <div className="form-error">
             <p>{error}</p>
-            {error.includes("time was just taken") ? (
+            {errorCode === "SLOT_UNAVAILABLE" ? (
               <AppLink to="/book/time">Back to step 3</AppLink>
             ) : null}
-            {error.includes("2 upcoming") ? (
+            {errorCode === "PHONE_LIMIT_REACHED" ? (
               <AppLink to="/cancel">Manage booking</AppLink>
             ) : null}
           </div>
@@ -556,7 +569,7 @@ export function Confirmation() {
       booking = null
     }
   }
-  useEffect(() => reset(), [])
+  useEffect(() => reset(), [reset])
   if (!booking) return <Navigate to="/book/service" replace />
   const current = booking
   async function copy() {
@@ -626,7 +639,7 @@ export function Confirmation() {
           </p>
         </div>
         <div className="confirmation-actions">
-          <AppLink to={`/cancel?code=${current.code}`} variant="secondary">
+          <AppLink to="/cancel" state={{ code: current.code }} variant="secondary">
             Manage booking
           </AppLink>
           <AppLink to="/" variant="primary">

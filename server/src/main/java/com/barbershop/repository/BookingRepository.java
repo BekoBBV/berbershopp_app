@@ -1,6 +1,7 @@
 package com.barbershop.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,10 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
     /** Bookings of one barber that overlap the time range [from, to). */
     List<Booking> findByBarberIdAndStatusAndStartsAtLessThanAndEndsAtGreaterThan(
             String barberId, BookingStatus status, Instant to, Instant from);
+
+    /** Active bookings of the given barbers that overlap [from, to): one query for a whole availability page. */
+    @Query("{ 'barberId': { $in: ?0 }, 'status': 'BOOKED', 'startsAt': { $lt: ?2 }, 'endsAt': { $gt: ?1 } }")
+    List<Booking> findActiveOverlapping(Collection<String> barberIds, Instant from, Instant to);
 
     /** How many bookings with this status a barber has starting in [from, to). */
     @Query(value = "{ 'barberId': ?0, 'status': ?1, 'startsAt': { $gte: ?2, $lt: ?3 } }", count = true)

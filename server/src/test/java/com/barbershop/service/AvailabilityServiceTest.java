@@ -3,8 +3,10 @@ package com.barbershop.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,12 +77,26 @@ class AvailabilityServiceTest extends IntegrationTest {
 
     @Test
     void anyBarberCountsHowManyAreFree() {
-        var anyBarber = availability.freeStarts(null, barbers.findByActiveTrueOrderBySortOrderAsc(), TUESDAY);
-        assertThat(anyBarber.get(at(TUESDAY, "10:00"))).isEqualTo(5); // everyone except Jax
+        assertThat(anyBarber(TUESDAY).get(at(TUESDAY, "10:00"))).isEqualTo(5); // everyone except Jax
 
         book("Nia", "10:00");
-        assertThat(availability.freeStarts(null, barbers.findByActiveTrueOrderBySortOrderAsc(), TUESDAY)
-                .get(at(TUESDAY, "10:00"))).isEqualTo(4);
+        assertThat(anyBarber(TUESDAY).get(at(TUESDAY, "10:00"))).isEqualTo(4);
+    }
+
+    @Test
+    void severalDaysAtOnceMatchOneDayAtATime() {
+        book("Nia", "10:00");
+        book("Rook", "15:00");
+        var week = availability.freeStartsForDays(barber("Nia"), List.of(), MONDAY, 7);
+
+        assertThat(week).hasSize(7);
+        week.forEach((date, free) ->
+                assertThat(free.keySet()).containsExactlyElementsOf(availability.freeStarts(barber("Nia"), date)));
+        assertThat(anyBarber(TUESDAY).get(at(TUESDAY, "15:00"))).isEqualTo(4); // Rook booked
+    }
+
+    private TreeMap<Instant, Integer> anyBarber(LocalDate date) {
+        return availability.freeStartsForDays(null, barbers.findByActiveTrueOrderBySortOrderAsc(), date, 1).get(date);
     }
 
     private void book(String barber, String time) {

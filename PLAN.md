@@ -6,8 +6,8 @@ University project · 2 people (you + Claude) · target: ~1 week
 
 **Customers (no accounts, no login)**
 - Browse services & prices, barbers, gallery, reviews
-- Book online: service → barber (or "any") → date → free time slot → name + phone (+ optional email)
-- Get a **booking code** (e.g. `BK-7F3K2Q`) on screen (+ by email if given)
+- Book online: service → barber (or "any") → time (7 days at a glance) → name + phone (+ optional email, notes)
+- Get a **booking code** (e.g. `FS-7K3QXM`) on screen (+ confirmation email if an address is given)
 - **Manage booking** page: enter code + phone number → view / cancel (cutoff, e.g. 2 h before start)
 - Leave a review, send a contact message
 
@@ -21,7 +21,7 @@ University project · 2 people (you + Claude) · target: ~1 week
 
 **Rules the backend enforces**
 - No double booking: a slot is free only if it fits inside the barber's working hours and overlaps no active booking (unique slot index in MongoDB)
-- Slots generated from service duration (e.g. 15-min grid)
+- Every appointment is one fixed 60-min slot, counted from each barber's start time
 - Cancel only with matching code **and** phone
 - Barbers can only access their own bookings (checked on the server, not just hidden in the UI)
 - **Customer data is not kept after the appointment** (see §8 Data retention)
@@ -39,13 +39,13 @@ University project · 2 people (you + Claude) · target: ~1 week
 | Docs | springdoc-openapi (Swagger UI at `/swagger-ui.html`) | Nice to show in the presentation |
 | Deploy (optional) | Frontend → Vercel, backend → Render (Docker), DB → Atlas | Or just run locally for the presentation |
 
-**No double booking in MongoDB:** each booking stores the 15-min slots it occupies (`slots: [...]`). A **unique partial index** on `{barberId, slots}` (only where `status = "booked"`) makes MongoDB itself reject any overlapping booking, even if two people click "Book" at the same moment. No replica-set transactions needed.
+**No double booking in MongoDB:** each booking stores the slot(s) it occupies (`slots: [...]`, one 60-min slot today). A **unique partial index** on `{barberId, slots}` (only where `status = "booked"`) makes MongoDB itself reject any overlapping booking, even if two people click "Book" at the same moment. No replica-set transactions needed.
 
 ## 3. Data model (MongoDB collections)
 
 - `services` — name, description, durationMin, price (€), color (for the Make cards), active
 - `barbers` — name, nickname, bio, photoUrl, active, **weeklyHours** (embedded: weekday, start, end), **exceptions** (embedded: date, closed or custom hours)
-- `bookings` — **code** (unique), serviceId, barberId, startsAt, endsAt, **slots[]**, **priceAtBooking**, status (`BOOKED` / `CANCELLED` / `DONE` / `NO_SHOW`), customerName, **phone** (normalised), email?, anonymized, createdAt
+- `bookings` — **code** (unique), serviceId, barberId, startsAt, endsAt, **slots[]**, **priceAtBooking**, status (`BOOKED` / `CANCELLED` / `DONE` / `NO_SHOW`), customerName, **phone** (normalised), email?, notes?, anonymized, createdAt
 - `users` — username, passwordHash, **role** (`ADMIN` / `BARBER`), barberId (for barbers), active
 - `reviews` — name, rating 1–5, text, approved
 - `messages` — name, contact, text, read
@@ -57,11 +57,11 @@ University project · 2 people (you + Claude) · target: ~1 week
 | Lookup / cancel brute-force limit | ~5 failed code+phone attempts per 15 min per IP |
 | Online cancellation cutoff | **2 hours** before start |
 | Booking window | from **1 hour** from now up to **30 days** ahead |
-| Slot grid | 15 min |
+| Appointment length | one fixed **60-min** slot for every service |
 | "Any barber" | shows free times across all barbers; server assigns a free one |
 | Per-phone limit | max **2 upcoming** bookings per phone number (anti-flooding) |
 | Phone numbers | normalised to E.164, Bulgarian default (`0888 123 456` → `+359888123456`) |
-| Data retention | hourly job anonymises name/phone/email 24 h after the appointment ends |
+| Data retention | hourly job anonymises name/phone/email/notes 24 h after the appointment ends; contact messages deleted after 90 days |
 | Staff accounts | admin auto-created on first start (password from secrets file); admin creates barber logins and resets passwords; no "forgot password" emails |
 
 ## 4. API (sketch)
@@ -105,10 +105,10 @@ ProjectBarberShop/
   docs/     screenshots, report material
 ```
 
-## 7. Open decisions
-- Barbershop name & visual vibe (classic/vintage, modern/minimal, dark/premium…)
-- Language: English, Bulgarian, or both (toggle)?
-- Deploy online, or local demo only?
+## 7. Open decisions (resolved)
+- ~~Name & vibe~~ → Fade Street, Plovdiv street/Y2K style
+- ~~Language~~ → English (Fade Street design)
+- ~~Deploy~~ → local demo only for now
 
 ## 8. Decisions log
 - **Design:** Fade Street style from the user's Figma Make file (https://www.figma.com/make/fbBG9cgnJ3Na3vb8Gtxp5K). User is still tweaking it; afterwards we reuse its frontend and connect it to our Spring API (its Supabase backend is dropped). A classic Figma design file is made to match.
@@ -118,3 +118,4 @@ ProjectBarberShop/
 - **Anti-flooding:** max 2 upcoming bookings per phone number (no per-IP booking limit for now). Tech-debt review 2026-10-15: remaining items scheduled — staff auth & "awaiting status" for past bookings (Phase 4); forward-headers for deploy, README, CI, hide Swagger in prod (Phase 6).
 - **Fixed appointment length (2026-10-15):** services have no duration; every booking is one fixed slot (proposed 60 min, configurable). Backend to change before Phase 3: drop `durationMin` from services, slot grid = appointment length. Frontend keeps the current Fade Street design exactly (prompt: docs/figma-make-prompt.md).
 - **All barbers do all services (2026-10-15):** no barber↔service mapping.
+- **Review 2 decisions (2026-10-15):** keep the email field and send real **confirmation emails** (SMTP via secrets, skipped if not configured); contact messages are **deleted automatically after 90 days**; build a **classic Figma design file (desktop + mobile, interactive prototype)** matching the coded site; **local demo only** for now (no deployment), so gallery images and fonts are self-hosted.

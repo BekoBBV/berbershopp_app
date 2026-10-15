@@ -1,4 +1,4 @@
-import type { ApiErrorBody, LoginResponse } from "./types"
+import type { ApiErrorBody, ErrorCode, LoginResponse } from "./types"
 
 /**
  * Talks to the Spring Boot API. In development Vite forwards /api to
@@ -9,11 +9,13 @@ const BASE_URL = "/api"
 /** An error answer from the API. `detail` (the message) is shown to the user. */
 export class ApiError extends Error {
   status: number
+  code?: ErrorCode
   errors?: Record<string, string>
   constructor(body: ApiErrorBody) {
     super(body.detail)
     this.name = "ApiError"
     this.status = body.status
+    this.code = body.code
     this.errors = body.errors
   }
 }
@@ -80,6 +82,7 @@ export async function api<T>(
     throw new ApiError({
       status: response.status,
       title: problem?.title || response.statusText,
+      code: problem?.code,
       detail:
         problem?.detail ||
         (response.status === 401
