@@ -84,7 +84,7 @@ Staff (`/api/staff/*`, JWT required)
 |---|---|---|---|
 | 0 | **Setup** — ✅ Node 24, git, Vite + React + Tailwind client, Spring Boot server, `/api/health` · ✅ MongoDB Atlas connected | Day 1 | Both apps start, Spring connects to Mongo |
 | 1 | **Figma design** — brand (name, logo, palette, type), design system, then pages | Day 1–2 | Figma file with components + all screens |
-| 2 | **Backend core** — documents + repositories, seed data, availability service, booking/cancel endpoints, unique slot index, Swagger | Day 2–3 | API tested in Swagger/Postman |
+| 2 | ✅ **Backend core** — documents + repositories, seed data, availability service, booking/cancel endpoints, unique slot index, Swagger | Day 2–3 | API tested in Swagger/Postman |
 | 3 | **Frontend public site** — layout, Home, Services, Barbers, Gallery, Booking flow, Manage booking, Contact | Day 3–5 | Customer side working end to end |
 | 4 | **Admin dashboard** — login, appointments, CRUD, reviews/messages, stats | Day 5–6 | Owner side working |
 | 5 | **Extras & polish** — email confirmations, reviews, responsive pass, loading/error states, validation | Day 6 | Feature-complete |

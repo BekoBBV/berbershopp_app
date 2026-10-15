@@ -1,0 +1,212 @@
+package com.barbershop.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.util.Comparator;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.barbershop.config.BookingRules;
+import com.barbershop.dto.BookingDto;
+import com.barbershop.dto.CreateBookingRequest;
+import com.barbershop.model.Barber;
+import com.barbershop.model.Booking;
+import com.barbershop.model.BookingStatus;
+import com.barbershop.model.ServiceItem;
+import com.barbershop.repository.BarberRepository;
+import com.barbershop.repository.BookingRepository;
+import com.barbershop.repository.ServiceItemRepository;
+import com.barbershop.util.PhoneNumbers;
+
+/** Creating, looking up and cancelling bookings for customers (no login, code + phone). */
+@Service
+public class BookingService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
+
+    private final BookingRepository bookings;
+    private final ServiceItemRepository services;
+    private final BarberRepository barbers;
+    private final AvailabilityService availability;
+    private final BookingCodeGenerator codes;
+    private final LookupAttemptLimiter limiter;
+    private final BookingRules rules;
+    private final Clock clock;
+
+    public BookingService(BookingRepository bookings, ServiceItemRepository services, BarberRepository barbers,
+            AvailabilityService availability, BookingCodeGenerator codes, LookupAttemptLimiter limiter,
+            BookingRules rules, Clock clock) {
+        this.bookings = bookings;
+        this.services = services;
+        this.barbers = barbers;
+        this.availability = availability;
+        this.codes = codes;
+        this.limiter = limiter;
+        this.rules = rules;
+        this.clock = clock;
+    }
+
+    public BookingDto create(CreateBookingRequest request) {
+        ServiceItem service = services.findById(request.serviceId())
+                .filter(ServiceItem::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found"));
+
+        Instant start = availability.toInstant(request.date(), request.time());
+        if (start.isBefore(clock.instant().plus(rules.minNotice())) || !availability.isWithinBookingWindow(request.date())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bookings are possible from "
+                    + rules.minNotice().toMinutes() + " minutes ahead up to " + rules.maxDaysAhead() + " days ahead");
+        }
+
+        String phone;
+        try {
+            phone = PhoneNumbers.normalize(request.phone());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid phone number");
+        }
+
+        List<Barber> candidates = candidateBarbers(request.barberId(), service, start);
+        int blocks = rules.blocksFor(service.getDurationMin());
+
+        // Try each free barber in turn. If someone else grabbed the slot a moment ago,
+        // the database's unique slot index rejects the save and we move on.
+        for (Barber barber : candidates) {
+            Booking booking = new Booking();
+            booking.setCode(newCode());
+            booking.setServiceId(service.getId());
+            booking.setServiceName(service.getName());
+            booking.setPriceAtBooking(service.getPrice());
+            booking.setBarberId(barber.getId());
+            booking.setStartsAt(start);
+            booking.setEndsAt(start.plus(Duration.ofMinutes(service.getDurationMin())));
+            booking.setSlots(availability.slotsFor(start, blocks));
+            booking.setCustomerName(request.customerName().trim());
+            booking.setPhone(phone);
+            booking.setEmail(request.email() == null || request.email().isBlank() ? null : request.email().trim());
+            booking.setCreatedAt(clock.instant());
+            try {
+                Booking saved = bookings.save(booking);
+                log.info("Booked {} with {} at {}", saved.getCode(), barber.getName(), start);
+                return toDto(saved, barber);
+            } catch (DuplicateKeyException e) {
+                log.info("Slot {} for {} was taken concurrently, trying next barber", start, barber.getName());
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time was just taken. Please pick another time.");
+    }
+
+    /**
+     * Finds the booking for a code + phone pair. Wrong code and wrong phone give the same
+     * answer, so the response never reveals whether a code exists.
+     */
+    public BookingDto lookup(String code, String phone, String clientKey) {
+        Booking booking = findForCustomer(code, phone, clientKey);
+        return toDto(booking, barbers.findById(booking.getBarberId()).orElse(null));
+    }
+
+    public BookingDto cancel(String code, String phone, String clientKey) {
+        Booking booking = findForCustomer(code, phone, clientKey);
+        if (booking.getStatus() != BookingStatus.BOOKED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already " + booking.getStatus().name().toLowerCase().replace('_', '-'));
+        }
+        if (!clock.instant().isBefore(cancelDeadline(booking))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Online cancellation closes "
+                    + rules.cancelCutoff().toHours() + " hours before the appointment. Please call the shop.");
+        }
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(clock.instant());
+        Booking saved = bookings.save(booking);
+        log.info("Cancelled {}", saved.getCode());
+        return toDto(saved, barbers.findById(saved.getBarberId()).orElse(null));
+    }
+
+    private Booking findForCustomer(String code, String phone, String clientKey) {
+        if (limiter.isBlocked(clientKey)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many attempts. Please wait " + rules.lookupWindow().toMinutes() + " minutes and try again.");
+        }
+        String normalizedPhone;
+        try {
+            normalizedPhone = PhoneNumbers.normalize(phone);
+        } catch (IllegalArgumentException e) {
+            normalizedPhone = null;
+        }
+        String finalPhone = normalizedPhone;
+        Booking booking = bookings.findByCode(BookingCodeGenerator.normalize(code))
+                .filter(b -> finalPhone != null && finalPhone.equals(b.getPhone()))
+                .orElse(null);
+        if (booking == null) {
+            limiter.recordFailure(clientKey);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No booking found for this code and phone number");
+        }
+        limiter.reset(clientKey);
+        return booking;
+    }
+
+    /** The requested barber, or for "any barber" every free barber, least busy that day first. */
+    private List<Barber> candidateBarbers(String barberId, ServiceItem service, Instant start) {
+        if (barberId != null && !barberId.isBlank()) {
+            Barber barber = barbers.findById(barberId)
+                    .filter(Barber::isActive)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Barber not found"));
+            if (!availability.isFree(barber, start, service.getDurationMin())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time is not available. Please pick another time.");
+            }
+            return List.of(barber);
+        }
+        LocalDate date = start.atZone(rules.timezone()).toLocalDate();
+        Instant dayStart = date.atStartOfDay(rules.timezone()).toInstant();
+        Instant dayEnd = date.plusDays(1).atStartOfDay(rules.timezone()).toInstant();
+        List<Barber> free = barbers.findByActiveTrueOrderBySortOrderAsc().stream()
+                .filter(b -> availability.isFree(b, start, service.getDurationMin()))
+                .sorted(Comparator.comparingLong(b -> bookings
+                        .countStartingBetween(b.getId(), BookingStatus.BOOKED, dayStart, dayEnd)))
+                .toList();
+        if (free.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, no barber is free at that time. Please pick another time.");
+        }
+        return free;
+    }
+
+    private String newCode() {
+        String code;
+        do {
+            code = codes.next();
+        } while (bookings.existsByCode(code));
+        return code;
+    }
+
+    private Instant cancelDeadline(Booking booking) {
+        return booking.getStartsAt().minus(rules.cancelCutoff());
+    }
+
+    BookingDto toDto(Booking b, Barber barber) {
+        ZonedDateTime local = b.getStartsAt().atZone(rules.timezone());
+        Instant deadline = cancelDeadline(b);
+        boolean cancellable = b.getStatus() == BookingStatus.BOOKED && clock.instant().isBefore(deadline);
+        return new BookingDto(
+                b.getCode(),
+                b.getStatus(),
+                b.getServiceName(),
+                b.getBarberId(),
+                barber == null ? null : barber.getName(),
+                local.toLocalDate(),
+                local.toLocalTime(),
+                (int) Duration.between(b.getStartsAt(), b.getEndsAt()).toMinutes(),
+                b.getStartsAt(),
+                b.getEndsAt(),
+                b.getPriceAtBooking(),
+                b.getCustomerName(),
+                PhoneNumbers.mask(b.getPhone()),
+                cancellable,
+                deadline);
+    }
+}
