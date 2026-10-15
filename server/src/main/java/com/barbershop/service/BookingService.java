@@ -24,7 +24,6 @@ import com.barbershop.model.BookingStatus;
 import com.barbershop.model.ServiceItem;
 import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.BookingRepository;
-import com.barbershop.repository.ServiceItemRepository;
 import com.barbershop.util.PhoneNumbers;
 
 /** Creating, looking up and cancelling bookings for customers (no login, code + phone). */
@@ -34,7 +33,7 @@ public class BookingService {
     private static final Logger log = LoggerFactory.getLogger(BookingService.class);
 
     private final BookingRepository bookings;
-    private final ServiceItemRepository services;
+    private final CatalogService catalog;
     private final BarberRepository barbers;
     private final AvailabilityService availability;
     private final BookingCodeGenerator codes;
@@ -42,11 +41,11 @@ public class BookingService {
     private final BookingRules rules;
     private final Clock clock;
 
-    public BookingService(BookingRepository bookings, ServiceItemRepository services, BarberRepository barbers,
+    public BookingService(BookingRepository bookings, CatalogService catalog, BarberRepository barbers,
             AvailabilityService availability, BookingCodeGenerator codes, LookupAttemptLimiter limiter,
             BookingRules rules, Clock clock) {
         this.bookings = bookings;
-        this.services = services;
+        this.catalog = catalog;
         this.barbers = barbers;
         this.availability = availability;
         this.codes = codes;
@@ -56,9 +55,7 @@ public class BookingService {
     }
 
     public BookingDto create(CreateBookingRequest request) {
-        ServiceItem service = services.findById(request.serviceId())
-                .filter(ServiceItem::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found"));
+        ServiceItem service = catalog.activeService(request.serviceId());
 
         Instant start = availability.toInstant(request.date(), request.time());
         if (start.isBefore(clock.instant().plus(rules.minNotice())) || !availability.isWithinBookingWindow(request.date())) {
@@ -73,6 +70,13 @@ public class BookingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid phone number");
         }
 
+        // Stops one person (or a script) from reserving lots of slots without an account
+        long upcoming = bookings.countByPhoneAndStatusAndStartsAtAfter(phone, BookingStatus.BOOKED, clock.instant());
+        if (upcoming >= rules.maxUpcomingPerPhone()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number already has "
+                    + rules.maxUpcomingPerPhone() + " upcoming bookings. Please cancel one first or call the shop.");
+        }
+
         List<Barber> candidates = candidateBarbers(request.barberId(), service, start);
         int blocks = rules.blocksFor(service.getDurationMin());
 
@@ -80,7 +84,6 @@ public class BookingService {
         // the database's unique slot index rejects the save and we move on.
         for (Barber barber : candidates) {
             Booking booking = new Booking();
-            booking.setCode(newCode());
             booking.setServiceId(service.getId());
             booking.setServiceName(service.getName());
             booking.setPriceAtBooking(service.getPrice());
@@ -92,13 +95,11 @@ public class BookingService {
             booking.setPhone(phone);
             booking.setEmail(request.email() == null || request.email().isBlank() ? null : request.email().trim());
             booking.setCreatedAt(clock.instant());
-            try {
-                Booking saved = bookings.save(booking);
-                log.info("Booked {} with {} at {}", saved.getCode(), barber.getName(), start);
-                return toDto(saved, barber);
-            } catch (DuplicateKeyException e) {
-                log.info("Slot {} for {} was taken concurrently, trying next barber", start, barber.getName());
+            if (trySave(booking)) {
+                log.info("Booked {} with {} at {}", booking.getCode(), barber.getName(), start);
+                return toDto(booking, barber);
             }
+            log.info("Slot {} for {} was taken concurrently, trying next barber", start, barber.getName());
         }
         throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time was just taken. Please pick another time.");
     }
@@ -147,16 +148,13 @@ public class BookingService {
             limiter.recordFailure(clientKey);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No booking found for this code and phone number");
         }
-        limiter.reset(clientKey);
         return booking;
     }
 
     /** The requested barber, or for "any barber" every free barber, least busy that day first. */
     private List<Barber> candidateBarbers(String barberId, ServiceItem service, Instant start) {
         if (barberId != null && !barberId.isBlank()) {
-            Barber barber = barbers.findById(barberId)
-                    .filter(Barber::isActive)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Barber not found"));
+            Barber barber = catalog.activeBarber(barberId);
             if (!availability.isFree(barber, start, service.getDurationMin())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time is not available. Please pick another time.");
             }
@@ -165,7 +163,7 @@ public class BookingService {
         LocalDate date = start.atZone(rules.timezone()).toLocalDate();
         Instant dayStart = date.atStartOfDay(rules.timezone()).toInstant();
         Instant dayEnd = date.plusDays(1).atStartOfDay(rules.timezone()).toInstant();
-        List<Barber> free = barbers.findByActiveTrueOrderBySortOrderAsc().stream()
+        List<Barber> free = catalog.activeBarbers().stream()
                 .filter(b -> availability.isFree(b, start, service.getDurationMin()))
                 .sorted(Comparator.comparingLong(b -> bookings
                         .countStartingBetween(b.getId(), BookingStatus.BOOKED, dayStart, dayEnd)))
@@ -176,12 +174,29 @@ public class BookingService {
         return free;
     }
 
-    private String newCode() {
-        String code;
-        do {
-            code = codes.next();
-        } while (bookings.existsByCode(code));
-        return code;
+    /**
+     * Saves the booking with a fresh code. Returns false if the time slot was taken meanwhile.
+     * A clash on the booking code itself (very unlikely) is retried with a new code.
+     */
+    private boolean trySave(Booking booking) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            booking.setCode(codes.next());
+            try {
+                bookings.save(booking);
+                return true;
+            } catch (DuplicateKeyException e) {
+                if (isSlotClash(e)) {
+                    return false;
+                }
+                // Otherwise the random code already existed: loop and try a new one
+            }
+        }
+        throw new IllegalStateException("Could not generate a unique booking code");
+    }
+
+    /** True if the unique slot index (see Booking) rejected the save, i.e. the time is taken. */
+    private static boolean isSlotClash(DuplicateKeyException e) {
+        return e.getMessage() != null && e.getMessage().contains("no_double_booking");
     }
 
     private Instant cancelDeadline(Booking booking) {

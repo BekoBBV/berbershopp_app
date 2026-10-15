@@ -59,6 +59,7 @@ University project · 2 people (you + Claude) · target: ~1 week
 | Booking window | from **1 hour** from now up to **30 days** ahead |
 | Slot grid | 15 min |
 | "Any barber" | shows free times across all barbers; server assigns a free one |
+| Per-phone limit | max **2 upcoming** bookings per phone number (anti-flooding) |
 | Phone numbers | normalised to E.164, Bulgarian default (`0888 123 456` → `+359888123456`) |
 | Data retention | hourly job anonymises name/phone/email 24 h after the appointment ends |
 | Staff accounts | admin auto-created on first start (password from secrets file); admin creates barber logins and resets passwords; no "forgot password" emails |
@@ -114,3 +115,4 @@ ProjectBarberShop/
 - **Cancelling:** booking code + phone number (not Make's secret-link approach).
 - **Staff logins:** one per barber (own appointments only) + one admin (everything).
 - **Data retention:** **anonymise, don't delete.** A scheduled Spring job (hourly) wipes the customer's name, phone and email **24 h after the appointment ends**; the booking itself (service, barber, time, price, status) stays so admin stats keep working. The 24 h gives barbers time to mark done / no-show.
+- **Anti-flooding:** max 2 upcoming bookings per phone number (no per-IP booking limit for now). Tech-debt review 2026-10-15: remaining items scheduled — staff auth & "awaiting status" for past bookings (Phase 4); forward-headers for deploy, README, CI, hide Swagger in prod (Phase 6).

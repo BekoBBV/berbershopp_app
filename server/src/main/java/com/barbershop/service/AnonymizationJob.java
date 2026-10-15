@@ -5,6 +5,8 @@ import java.time.Instant;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -35,9 +37,9 @@ public class AnonymizationJob {
         this.clock = clock;
     }
 
-    /** Runs at the start of every hour, and once shortly after the server starts. */
+    /** Runs once when the server has started (catches up after downtime), then at the start of every hour. */
+    @EventListener(ApplicationReadyEvent.class)
     @Scheduled(cron = "0 0 * * * *")
-    @Scheduled(initialDelay = 30_000, fixedDelay = Long.MAX_VALUE)
     public void run() {
         long wiped = anonymizeEndedBefore(clock.instant().minus(rules.anonymizeAfter()));
         if (wiped > 0) {

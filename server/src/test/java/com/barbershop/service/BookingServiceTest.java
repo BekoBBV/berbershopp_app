@@ -28,6 +28,8 @@ class BookingServiceTest extends IntegrationTest {
     AvailabilityService availability;
     @Autowired
     AnonymizationJob anonymizationJob;
+    @Autowired
+    LookupAttemptLimiter limiter;
 
     // --- Creating bookings ---
 
@@ -156,6 +158,53 @@ class BookingServiceTest extends IntegrationTest {
 
         clock.advance(Duration.ofMinutes(16));
         assertThat(bookingService.lookup(booking.code(), "0888123456", ip).code()).isEqualTo(booking.code());
+    }
+
+    @Test
+    void successfulLookupDoesNotResetTheFailureCount() {
+        // An attacker mixing guesses with lookups of their own booking must still get blocked
+        BookingDto own = book("Street Cut", "Jax", "10:00", "0888123456");
+        String ip = "reset-bypass-test";
+        for (int i = 0; i < 4; i++) {
+            assertStatus(() -> bookingService.lookup("FS-ZZZZZZ", "0888123456", ip), HttpStatus.NOT_FOUND);
+        }
+        bookingService.lookup(own.code(), "0888123456", ip);
+        assertStatus(() -> bookingService.lookup("FS-YYYYYY", "0888123456", ip), HttpStatus.NOT_FOUND);
+        assertStatus(() -> bookingService.lookup(own.code(), "0888123456", ip), HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void expiredFailuresAreForgotten() {
+        limiter.recordFailure("purge-test");
+        assertThat(limiter.isTracking("purge-test")).isTrue();
+        assertThat(limiter.isBlocked("purge-test")).isFalse();
+        clock.advance(Duration.ofMinutes(16));
+        limiter.purgeExpired();
+        assertThat(limiter.isBlocked("purge-test")).isFalse();
+        assertThat(limiter.isTracking("purge-test")).isFalse();
+    }
+
+    // --- Per-phone limit ---
+
+    @Test
+    void onePhoneCanHoldAtMostTwoUpcomingBookings() {
+        book("Street Cut", "Jax", "10:00", "0888 555 555");
+        BookingDto second = book("Street Cut", "Nia", "10:00", "+359888555555"); // same number, other format
+        assertStatus(() -> book("Street Cut", "Rook", "12:00", "0888555555"), HttpStatus.CONFLICT);
+
+        // Cancelling one frees a place
+        bookingService.cancel(second.code(), "0888555555", "phone-limit-test");
+        book("Street Cut", "Rook", "12:00", "0888555555");
+    }
+
+    @Test
+    void pastBookingsDoNotCountTowardsThePhoneLimit() {
+        book("Street Cut", "Jax", "10:00", "0888555555");
+        book("Street Cut", "Nia", "10:00", "0888555555");
+
+        clock.set(at(TUESDAY, "10:30")); // both appointments have started
+        bookingService.create(new CreateBookingRequest(service("Street Cut").getId(), barber("Jax").getId(),
+                TUESDAY, LocalTime.of(14, 0), "Test Customer", "0888555555", null));
     }
 
     // --- Privacy clean-up ---

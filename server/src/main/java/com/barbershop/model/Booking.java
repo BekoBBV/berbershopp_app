@@ -44,6 +44,7 @@ public class Booking {
     // Customer details: wiped 24 h after the appointment ends (see anonymized)
     private String customerName;
     /** Normalised phone number, e.g. +359888123456. */
+    @Indexed(sparse = true)
     private String phone;
     private String email;
     private boolean anonymized;

@@ -87,6 +87,19 @@ public class AvailabilityService {
         return result;
     }
 
+    /**
+     * Free start times for one barber, or for any barber when {@code barber} is null,
+     * mapped to how many barbers are free at each time.
+     */
+    public TreeMap<Instant, Integer> freeStarts(Barber barber, List<Barber> allBarbers, LocalDate date, int durationMin) {
+        if (barber == null) {
+            return freeStartsAnyBarber(allBarbers, date, durationMin);
+        }
+        TreeMap<Instant, Integer> result = new TreeMap<>();
+        freeStarts(barber, date, durationMin).forEach(start -> result.put(start, 1));
+        return result;
+    }
+
     public boolean isFree(Barber barber, Instant start, int durationMin) {
         LocalDate date = start.atZone(rules.timezone()).toLocalDate();
         return freeStarts(barber, date, durationMin).contains(start);

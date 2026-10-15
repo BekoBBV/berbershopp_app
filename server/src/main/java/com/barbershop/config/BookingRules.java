@@ -19,6 +19,8 @@ public record BookingRules(
         @DefaultValue("1h") Duration minNotice,
         /** How many days ahead customers can book. */
         @DefaultValue("30") int maxDaysAhead,
+        /** How many upcoming bookings one phone number may hold at a time. */
+        @DefaultValue("2") int maxUpcomingPerPhone,
         /** Online cancellation closes this long before the appointment. */
         @DefaultValue("2h") Duration cancelCutoff,
         /** Customer details are wiped this long after the appointment ends. */

@@ -8,20 +8,23 @@ import static java.time.DayOfWeek.TUESDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Base64;
+import java.util.Date;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
+import org.bson.Document;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -37,31 +40,37 @@ import com.barbershop.repository.ServiceItemRepository;
 import com.barbershop.repository.UserRepository;
 
 /**
- * Fills an empty database with the Fade Street demo data and creates the admin login.
- * Each collection is only seeded when it is empty, so restarting never duplicates or
- * overwrites data that was changed through the app.
+ * Fills a new database with the Fade Street demo data and makes sure the admin login exists.
+ *
+ * The demo data is added only ONCE per database: a marker document in "app_meta" records
+ * that it was done. Without it, deleting e.g. all reviews in the dashboard would bring the
+ * demo reviews back on the next restart.
  */
 @Component
 public class DataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
+    private static final String META_COLLECTION = "app_meta";
+    private static final String DEMO_DATA_MARKER = "demo-data-seeded";
 
     private final ServiceItemRepository services;
     private final BarberRepository barbers;
     private final ReviewRepository reviews;
     private final UserRepository users;
+    private final MongoTemplate mongo;
     private final PasswordEncoder passwordEncoder;
     private final String adminUsername;
     private final String adminPassword;
 
     public DataSeeder(ServiceItemRepository services, BarberRepository barbers, ReviewRepository reviews,
-            UserRepository users, PasswordEncoder passwordEncoder,
+            UserRepository users, MongoTemplate mongo, PasswordEncoder passwordEncoder,
             @Value("${app.admin.username}") String adminUsername,
             @Value("${app.admin.password:}") String adminPassword) {
         this.services = services;
         this.barbers = barbers;
         this.reviews = reviews;
         this.users = users;
+        this.mongo = mongo;
         this.passwordEncoder = passwordEncoder;
         this.adminUsername = adminUsername;
         this.adminPassword = adminPassword;
@@ -69,16 +78,25 @@ public class DataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        seedServices();
-        seedBarbers();
-        seedReviews();
-        seedAdmin();
+        seedDemoDataOnce();
+        ensureAdmin();
+    }
+
+    private void seedDemoDataOnce() {
+        if (mongo.exists(Query.query(Criteria.where("_id").is(DEMO_DATA_MARKER)), META_COLLECTION)) {
+            return;
+        }
+        if (services.count() == 0 && barbers.count() == 0 && reviews.count() == 0) {
+            seedServices();
+            seedBarbers();
+            seedReviews();
+        } else {
+            log.info("Existing data found; not adding demo data");
+        }
+        mongo.save(new Document("_id", DEMO_DATA_MARKER).append("at", new Date()), META_COLLECTION);
     }
 
     private void seedServices() {
-        if (services.count() > 0) {
-            return;
-        }
         services.saveAll(List.of(
                 new ServiceItem("Street Cut", "Consultation, tailored cut and finish.", 45, new BigDecimal("28.00"), "#2EC4B6", 1),
                 new ServiceItem("Skin Fade", "Skin-tight fade with a crisp shape-up.", 60, new BigDecimal("34.00"), "#E4007C", 2),
@@ -89,9 +107,6 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private void seedBarbers() {
-        if (barbers.count() > 0) {
-            return;
-        }
         LocalTime ten = LocalTime.of(10, 0);
         LocalTime eleven = LocalTime.of(11, 0);
         LocalTime noon = LocalTime.of(12, 0);
@@ -117,9 +132,6 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private void seedReviews() {
-        if (reviews.count() > 0) {
-            return;
-        }
         Instant now = Instant.now();
         reviews.saveAll(List.of(
                 new Review("Martin K.", 5, "Best skin fade in Plovdiv. Booked online in a minute.", true, now.minus(3, ChronoUnit.DAYS)),
@@ -128,17 +140,16 @@ public class DataSeeder implements ApplicationRunner {
         log.info("Seeded reviews");
     }
 
-    private void seedAdmin() {
+    /** Creates the admin login if there is none. Refuses to start without a chosen password. */
+    private void ensureAdmin() {
         if (users.existsByRole(Role.ADMIN)) {
             return;
         }
-        String password = adminPassword;
-        if (password.isBlank()) {
-            password = randomPassword();
-            log.warn("app.admin.password is not set. Created admin '{}' with generated password: {}  "
-                    + "(set app.admin.password in secrets.properties to choose your own)", adminUsername, password);
+        if (adminPassword.isBlank()) {
+            throw new IllegalStateException("No admin account exists yet. Set app.admin.password in "
+                    + "src/main/resources/secrets.properties (see secrets.properties.example) and restart.");
         }
-        users.save(new User(adminUsername, passwordEncoder.encode(password), Role.ADMIN, null));
+        users.save(new User(adminUsername, passwordEncoder.encode(adminPassword), Role.ADMIN, null));
         log.info("Created admin login '{}'", adminUsername);
     }
 
@@ -162,9 +173,4 @@ public class DataSeeder implements ApplicationRunner {
         return list;
     }
 
-    private static String randomPassword() {
-        byte[] bytes = new byte[12];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
 }

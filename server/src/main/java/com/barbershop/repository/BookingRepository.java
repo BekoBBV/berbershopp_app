@@ -14,8 +14,6 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
 
     Optional<Booking> findByCode(String code);
 
-    boolean existsByCode(String code);
-
     /** Bookings of one barber that overlap the time range [from, to). */
     List<Booking> findByBarberIdAndStatusAndStartsAtLessThanAndEndsAtGreaterThan(
             String barberId, BookingStatus status, Instant to, Instant from);
@@ -24,6 +22,6 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
     @Query(value = "{ 'barberId': ?0, 'status': ?1, 'startsAt': { $gte: ?2, $lt: ?3 } }", count = true)
     long countStartingBetween(String barberId, BookingStatus status, Instant from, Instant to);
 
-    /** Bookings whose customer data is due to be wiped. */
-    List<Booking> findByAnonymizedFalseAndEndsAtBefore(Instant cutoff);
+    /** Upcoming bookings of one customer, used for the per-phone limit. */
+    long countByPhoneAndStatusAndStartsAtAfter(String phone, BookingStatus status, Instant after);
 }
