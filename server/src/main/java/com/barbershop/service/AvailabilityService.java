@@ -23,12 +23,13 @@ import com.barbershop.model.WorkingHours;
 import com.barbershop.repository.BookingRepository;
 
 /**
- * Works out when a barber is free.
+ * Works out when a barber is free. Every appointment takes one fixed slot (60 min by default).
  *
  * A start time is free when:
  * 1. it falls inside the barber's working hours for that date (a date exception wins over the weekly hours),
- * 2. the whole service fits before closing,
- * 3. none of the 15-minute blocks it needs is taken by an active booking,
+ *    counting in whole slots from the barber's start time (10:00, 11:00, 12:00…),
+ * 2. the whole slot ends before closing,
+ * 3. the barber has no active booking in that slot,
  * 4. it is at least 1 hour from now and at most 30 days ahead.
  */
 @Service
@@ -44,16 +45,15 @@ public class AvailabilityService {
         this.clock = clock;
     }
 
-    /** A working period on one date, e.g. 10:00–19:00. */
+    /** A working period on one date, e.g. 10:00–20:00. */
     record Window(LocalTime start, LocalTime end) {
     }
 
     /** Free start times for one barber on one date, in time order. */
-    public List<Instant> freeStarts(Barber barber, LocalDate date, int durationMin) {
+    public List<Instant> freeStarts(Barber barber, LocalDate date) {
         if (!isWithinBookingWindow(date)) {
             return List.of();
         }
-        int blocks = rules.blocksFor(durationMin);
         Instant earliest = clock.instant().plus(rules.minNotice());
         Set<Instant> taken = takenSlots(barber.getId(), date);
 
@@ -62,10 +62,10 @@ public class AvailabilityService {
         for (Window window : workingWindows(barber, date)) {
             int openMin = window.start().toSecondOfDay() / 60;
             int closeMin = window.end().toSecondOfDay() / 60;
-            // Step through the day in 15-minute steps while the whole service still fits before closing
-            for (int m = openMin; m + blocks * slotMin <= closeMin; m += slotMin) {
+            // One slot after another from the start of the shift, as long as the slot ends by closing time
+            for (int m = openMin; m + slotMin <= closeMin; m += slotMin) {
                 Instant start = toInstant(date, LocalTime.ofSecondOfDay(m * 60L));
-                if (!start.isBefore(earliest) && slotsFor(start, blocks).stream().noneMatch(taken::contains)) {
+                if (!start.isBefore(earliest) && !taken.contains(start)) {
                     free.add(start);
                 }
             }
@@ -74,49 +74,35 @@ public class AvailabilityService {
     }
 
     /**
-     * "Any barber": every start time at which at least one of the barbers is free,
-     * mapped to how many barbers are free then.
+     * Free start times for one barber, or for any barber when {@code barber} is null,
+     * mapped to how many barbers are free at each time.
      */
-    public TreeMap<Instant, Integer> freeStartsAnyBarber(List<Barber> barbers, LocalDate date, int durationMin) {
+    public TreeMap<Instant, Integer> freeStarts(Barber barber, List<Barber> allBarbers, LocalDate date) {
         TreeMap<Instant, Integer> result = new TreeMap<>();
-        for (Barber barber : barbers) {
-            for (Instant start : freeStarts(barber, date, durationMin)) {
+        for (Barber b : barber == null ? allBarbers : List.of(barber)) {
+            for (Instant start : freeStarts(b, date)) {
                 result.merge(start, 1, Integer::sum);
             }
         }
         return result;
     }
 
-    /**
-     * Free start times for one barber, or for any barber when {@code barber} is null,
-     * mapped to how many barbers are free at each time.
-     */
-    public TreeMap<Instant, Integer> freeStarts(Barber barber, List<Barber> allBarbers, LocalDate date, int durationMin) {
-        if (barber == null) {
-            return freeStartsAnyBarber(allBarbers, date, durationMin);
-        }
-        TreeMap<Instant, Integer> result = new TreeMap<>();
-        freeStarts(barber, date, durationMin).forEach(start -> result.put(start, 1));
-        return result;
-    }
-
-    public boolean isFree(Barber barber, Instant start, int durationMin) {
+    public boolean isFree(Barber barber, Instant start) {
         LocalDate date = start.atZone(rules.timezone()).toLocalDate();
-        return freeStarts(barber, date, durationMin).contains(start);
+        return freeStarts(barber, date).contains(start);
     }
 
-    /** The 15-minute blocks a booking starting at {@code start} occupies. */
-    public List<Instant> slotsFor(Instant start, int blocks) {
-        List<Instant> slots = new ArrayList<>(blocks);
-        for (int i = 0; i < blocks; i++) {
-            slots.add(start.plus(rules.slotLength().multipliedBy(i)));
-        }
-        return slots;
+    public Instant endOf(Instant start) {
+        return start.plus(rules.slotLength());
     }
 
     public boolean isWithinBookingWindow(LocalDate date) {
-        LocalDate today = LocalDate.now(clock.withZone(rules.timezone()));
+        LocalDate today = today();
         return !date.isBefore(today) && !date.isAfter(today.plusDays(rules.maxDaysAhead()));
+    }
+
+    public LocalDate today() {
+        return LocalDate.now(clock.withZone(rules.timezone()));
     }
 
     public Instant toInstant(LocalDate date, LocalTime time) {

@@ -1,6 +1,7 @@
 package com.barbershop.controller;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -11,15 +12,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.config.BookingRules;
 import com.barbershop.dto.AvailabilityDto;
+import com.barbershop.dto.AvailabilityDto.Day;
 import com.barbershop.dto.AvailabilityDto.Slot;
 import com.barbershop.model.Barber;
-import com.barbershop.model.ServiceItem;
 import com.barbershop.service.AvailabilityService;
 import com.barbershop.service.CatalogService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 @RestController
 @RequestMapping("/api/availability")
@@ -37,19 +40,27 @@ public class AvailabilityController {
     }
 
     @GetMapping
-    @Operation(summary = "Free start times for a service on a date",
+    @Operation(summary = "Free start times for a service over several days",
             description = "Leave barberId empty for \"any barber\". Times are local shop time (Europe/Sofia).")
     public AvailabilityDto get(
             @RequestParam String serviceId,
-            @Parameter(description = "Date, e.g. 2026-10-20") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @Parameter(description = "Barber id, or empty for any barber") @RequestParam(required = false) String barberId) {
-        ServiceItem service = catalog.activeService(serviceId);
+            @Parameter(description = "Barber id, or empty for any barber") @RequestParam(required = false) String barberId,
+            @Parameter(description = "First date, e.g. 2026-10-20 (default: today)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Number of days (1–31)") @RequestParam(defaultValue = "7") @Min(1) @Max(31) int days) {
+        catalog.activeService(serviceId); // 404 for unknown services; every barber offers every service
         Barber barber = barberId == null || barberId.isBlank() ? null : catalog.activeBarber(barberId);
+        List<Barber> everyone = catalog.activeBarbers();
+        LocalDate first = from == null ? availability.today() : from;
 
-        List<Slot> slots = availability.freeStarts(barber, catalog.activeBarbers(), date, service.getDurationMin())
-                .entrySet().stream()
-                .map(e -> new Slot(e.getKey().atZone(rules.timezone()).toLocalTime(), e.getKey(), e.getValue()))
-                .toList();
-        return new AvailabilityDto(service.getId(), barber == null ? null : barber.getId(), date, slots);
+        List<Day> result = new ArrayList<>(days);
+        for (int i = 0; i < days; i++) {
+            LocalDate date = first.plusDays(i);
+            List<Slot> slots = availability.freeStarts(barber, everyone, date).entrySet().stream()
+                    .map(e -> new Slot(e.getKey().atZone(rules.timezone()).toLocalTime(), e.getKey(), e.getValue()))
+                    .toList();
+            result.add(new Day(date, slots));
+        }
+        return new AvailabilityDto(serviceId, barber == null ? null : barber.getId(), result);
     }
 }

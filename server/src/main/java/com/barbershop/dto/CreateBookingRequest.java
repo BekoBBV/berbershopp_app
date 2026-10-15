@@ -15,8 +15,9 @@ public record CreateBookingRequest(
         @NotBlank String serviceId,
         @Schema(description = "Barber id, or null for any barber", nullable = true) String barberId,
         @NotNull @Schema(example = "2026-10-20") LocalDate date,
-        @NotNull @JsonFormat(pattern = "HH:mm") @Schema(type = "string", example = "14:30") LocalTime time,
+        @NotNull @JsonFormat(pattern = "HH:mm") @Schema(type = "string", example = "14:00") LocalTime time,
         @NotBlank @Size(max = 60) String customerName,
         @NotBlank @Size(max = 30) @Schema(example = "0888 123 456") String phone,
-        @Email @Size(max = 120) @Schema(nullable = true) String email) {
+        @Email @Size(max = 120) @Schema(nullable = true) String email,
+        @Size(max = 300) @Schema(nullable = true, example = "Keep some length on top.") String notes) {
 }

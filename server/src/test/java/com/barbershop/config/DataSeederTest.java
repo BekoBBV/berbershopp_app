@@ -8,15 +8,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.barbershop.model.Review;
-import com.barbershop.repository.ReviewRepository;
 import com.barbershop.support.IntegrationTest;
 
 class DataSeederTest extends IntegrationTest {
 
     @Autowired
     DataSeeder seeder;
-    @Autowired
-    ReviewRepository reviews;
 
     @Test
     void deletedDemoDataDoesNotComeBackOnRestart() {

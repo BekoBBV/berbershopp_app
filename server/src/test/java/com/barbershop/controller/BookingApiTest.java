@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.barbershop.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 
-/** The booking flow through real HTTP requests, the way the frontend will call it. */
+/** The public API through real HTTP requests, the way the frontend calls it (see docs/figma-make-prompt.md §3). */
 @AutoConfigureMockMvc
 class BookingApiTest extends IntegrationTest {
 
@@ -22,22 +22,48 @@ class BookingApiTest extends IntegrationTest {
     MockMvc mvc;
 
     @Test
-    void bookLookUpAndCancel() throws Exception {
-        String serviceId = service("Street Cut").getId();
+    void catalogMatchesTheFrontendContract() throws Exception {
+        mvc.perform(get("/api/services"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Street Cut"))
+                .andExpect(jsonPath("$[0].label").value("MD 01"))
+                .andExpect(jsonPath("$[0].palette").value("blue"))
+                .andExpect(jsonPath("$[0].durationMin").doesNotExist());
 
-        mvc.perform(get("/api/availability").param("serviceId", serviceId).param("date", TUESDAY.toString()))
+        mvc.perform(get("/api/barbers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Jax Monroe"))
+                .andExpect(jsonPath("$[0].handle").value("@jaxcuts"))
+                .andExpect(jsonPath("$[0].accent").value("red"))
+                .andExpect(jsonPath("$[0].weeklyHours[0].day").value("WEDNESDAY")) // Tuesday is his day off
+                .andExpect(jsonPath("$[0].weeklyHours[0].start").value("10:00"));
+    }
+
+    @Test
+    void sevenDaysOfAvailabilityInOneCall() throws Exception {
+        String serviceId = service("Street Cut").getId();
+        mvc.perform(get("/api/availability").param("serviceId", serviceId).param("from", MONDAY.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.barberId").doesNotExist())
-                .andExpect(jsonPath("$.slots[0].time").value("10:00"))
-                .andExpect(jsonPath("$.slots[0].freeBarbers").value(3));
+                .andExpect(jsonPath("$.days.length()").value(7))
+                .andExpect(jsonPath("$.days[0].date").value(MONDAY.toString()))
+                .andExpect(jsonPath("$.days[0].slots.length()").value(0)) // shop closed on Mondays
+                .andExpect(jsonPath("$.days[1].slots[0].time").value("10:00"))
+                .andExpect(jsonPath("$.days[1].slots[0].freeBarbers").value(5));
+    }
 
+    @Test
+    void bookLookUpAndCancel() throws Exception {
+        String serviceId = service("Street Cut").getId();
         String created = mvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON).content("""
-                {"serviceId":"%s","date":"%s","time":"10:00","customerName":"Ivan","phone":"0888 123 456"}
+                {"serviceId":"%s","barberId":null,"date":"%s","time":"10:00","customerName":"Ivan",
+                 "phone":"0888 123 456","email":null,"notes":"Short on the sides"}
                 """.formatted(serviceId, TUESDAY)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").isString())
                 .andExpect(jsonPath("$.time").value("10:00"))
                 .andExpect(jsonPath("$.price").value(28.0))
+                .andExpect(jsonPath("$.notes").value("Short on the sides"))
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.read(created, "$.code");
 
@@ -56,17 +82,36 @@ class BookingApiTest extends IntegrationTest {
     @Test
     void invalidRequestListsTheBadFields() throws Exception {
         mvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON).content("""
-                {"serviceId":"x","date":"%s","time":"10:00","customerName":"","phone":"","email":"not-an-email"}
-                """.formatted(TUESDAY)))
+                {"serviceId":"x","date":"%s","time":"10:00","customerName":"","phone":"","email":"not-an-email",
+                 "notes":"%s"}
+                """.formatted(TUESDAY, "x".repeat(301))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.customerName").exists())
                 .andExpect(jsonPath("$.errors.phone").exists())
-                .andExpect(jsonPath("$.errors.email").exists());
+                .andExpect(jsonPath("$.errors.email").exists())
+                .andExpect(jsonPath("$.errors.notes").exists());
+    }
+
+    @Test
+    void reviewsAndMessagesCanBeSent() throws Exception {
+        mvc.perform(post("/api/reviews").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Test\",\"rating\":5,\"text\":\"Great cut\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/reviews").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Test\",\"rating\":9,\"text\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.rating").exists());
+        // A new review waits for approval, so the public count is unchanged
+        mvc.perform(get("/api/reviews")).andExpect(jsonPath("$.count").value(3));
+
+        mvc.perform(post("/api/messages").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Test\",\"contact\":\"0888 123 456\",\"text\":\"Do you do kids' cuts?\"}"))
+                .andExpect(status().isCreated());
     }
 
     @Test
     void unknownServiceIs404() throws Exception {
-        mvc.perform(get("/api/availability").param("serviceId", "nope").param("date", TUESDAY.toString()))
+        mvc.perform(get("/api/availability").param("serviceId", "nope"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Service not found"));
     }

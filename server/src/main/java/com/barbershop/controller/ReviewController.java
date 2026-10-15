@@ -1,17 +1,25 @@
 package com.barbershop.controller;
 
+import java.time.Clock;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.barbershop.dto.CreateReviewRequest;
 import com.barbershop.dto.ReviewDto;
 import com.barbershop.dto.ReviewSummaryDto;
+import com.barbershop.model.Review;
 import com.barbershop.repository.ReviewRepository;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/reviews")
@@ -19,9 +27,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class ReviewController {
 
     private final ReviewRepository reviews;
+    private final Clock clock;
 
-    public ReviewController(ReviewRepository reviews) {
+    public ReviewController(ReviewRepository reviews, Clock clock) {
         this.reviews = reviews;
+        this.clock = clock;
     }
 
     @GetMapping
@@ -31,5 +41,12 @@ public class ReviewController {
         double average = approved.stream().mapToInt(ReviewDto::rating).average().orElse(0);
         // One decimal place, e.g. 4.7
         return new ReviewSummaryDto(Math.round(average * 10) / 10.0, approved.size(), approved);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Leave a review", description = "It stays hidden until the admin approves it.")
+    public void create(@Valid @RequestBody CreateReviewRequest request) {
+        reviews.save(new Review(request.name().trim(), request.rating(), request.text().trim(), false, clock.instant()));
     }
 }

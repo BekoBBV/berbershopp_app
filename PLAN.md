@@ -86,7 +86,7 @@ Staff (`/api/staff/*`, JWT required)
 | 0 | **Setup** — ✅ Node 24, git, Vite + React + Tailwind client, Spring Boot server, `/api/health` · ✅ MongoDB Atlas connected | Day 1 | Both apps start, Spring connects to Mongo |
 | 1 | **Figma design** — brand (name, logo, palette, type), design system, then pages | Day 1–2 | Figma file with components + all screens |
 | 2 | ✅ **Backend core** — documents + repositories, seed data, availability service, booking/cancel endpoints, unique slot index, Swagger | Day 2–3 | API tested in Swagger/Postman |
-| 3 | **Frontend public site** — layout, Home, Services, Barbers, Gallery, Booking flow, Manage booking, Contact | Day 3–5 | Customer side working end to end |
+| 3 | ⏳ (3.1 backend alignment ✅) **Frontend public site** — layout, Home, Services, Barbers, Gallery, Booking flow, Manage booking, Contact | Day 3–5 | Customer side working end to end |
 | 4 | **Admin dashboard** — login, appointments, CRUD, reviews/messages, stats | Day 5–6 | Owner side working |
 | 5 | **Extras & polish** — email confirmations, reviews, responsive pass, loading/error states, validation | Day 6 | Feature-complete |
 | 6 | **Testing, docs, deploy** — test key flows, README, screenshots, (optional) deploy, presentation notes | Day 7 | Submittable project |
@@ -116,3 +116,5 @@ ProjectBarberShop/
 - **Staff logins:** one per barber (own appointments only) + one admin (everything).
 - **Data retention:** **anonymise, don't delete.** A scheduled Spring job (hourly) wipes the customer's name, phone and email **24 h after the appointment ends**; the booking itself (service, barber, time, price, status) stays so admin stats keep working. The 24 h gives barbers time to mark done / no-show.
 - **Anti-flooding:** max 2 upcoming bookings per phone number (no per-IP booking limit for now). Tech-debt review 2026-10-15: remaining items scheduled — staff auth & "awaiting status" for past bookings (Phase 4); forward-headers for deploy, README, CI, hide Swagger in prod (Phase 6).
+- **Fixed appointment length (2026-10-15):** services have no duration; every booking is one fixed slot (proposed 60 min, configurable). Backend to change before Phase 3: drop `durationMin` from services, slot grid = appointment length. Frontend keeps the current Fade Street design exactly (prompt: docs/figma-make-prompt.md).
+- **All barbers do all services (2026-10-15):** no barber↔service mapping.

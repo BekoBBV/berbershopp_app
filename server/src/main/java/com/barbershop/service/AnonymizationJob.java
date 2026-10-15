@@ -18,8 +18,8 @@ import com.barbershop.config.BookingRules;
 import com.barbershop.model.Booking;
 
 /**
- * Privacy clean-up: 24 hours after an appointment ends, the customer's name, phone and
- * email are removed. The booking itself (service, barber, time, price, status) is kept,
+ * Privacy clean-up: 24 hours after an appointment ends, the customer's name, phone,
+ * email and notes are removed. The booking itself (service, barber, time, price, status) is kept,
  * so the admin statistics still work without holding anyone's personal data.
  */
 @Component
@@ -54,6 +54,7 @@ public class AnonymizationJob {
                 .unset("customerName")
                 .unset("phone")
                 .unset("email")
+                .unset("notes")
                 .set("anonymized", true);
         return mongo.updateMulti(query, update, Booking.class).getModifiedCount();
     }

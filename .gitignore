@@ -2,3 +2,7 @@
 .idea/
 *.iml
 out/
+
+# Figma Make export (contains Supabase project settings; we copy only what we need into client/)
+/Barbershop website design/
+/Barbershop desig*/

@@ -6,15 +6,21 @@ import java.util.List;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+/** A barber. Every barber offers every service. */
 @Document("barbers")
 public class Barber {
 
     @Id
     private String id;
+    /** Full name, e.g. "Jax Monroe". */
     private String name;
-    private String nickname;
+    /** Social handle, e.g. "@jaxcuts". */
+    private String handle;
+    private String specialty;
     private String bio;
     private String photoUrl;
+    /** Accent colour of the spray-can avatar: red, orange, yellow, green, cyan or purple. */
+    private String accent;
     private int sortOrder;
     private boolean active = true;
     private List<WorkingHours> weeklyHours = new ArrayList<>();
@@ -23,11 +29,12 @@ public class Barber {
     public Barber() {
     }
 
-    public Barber(String name, String nickname, String bio, String photoUrl, int sortOrder) {
+    public Barber(String name, String handle, String specialty, String bio, String accent, int sortOrder) {
         this.name = name;
-        this.nickname = nickname;
+        this.handle = handle;
+        this.specialty = specialty;
         this.bio = bio;
-        this.photoUrl = photoUrl;
+        this.accent = accent;
         this.sortOrder = sortOrder;
     }
 
@@ -37,14 +44,20 @@ public class Barber {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public String getNickname() { return nickname; }
-    public void setNickname(String nickname) { this.nickname = nickname; }
+    public String getHandle() { return handle; }
+    public void setHandle(String handle) { this.handle = handle; }
+
+    public String getSpecialty() { return specialty; }
+    public void setSpecialty(String specialty) { this.specialty = specialty; }
 
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
 
     public String getPhotoUrl() { return photoUrl; }
     public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
+
+    public String getAccent() { return accent; }
+    public void setAccent(String accent) { this.accent = accent; }
 
     public int getSortOrder() { return sortOrder; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }

@@ -22,71 +22,69 @@ class AvailabilityServiceTest extends IntegrationTest {
     BookingService bookingService;
 
     @Test
-    void freeTimesFollowWorkingHours() {
-        Barber jax = barber("Jax"); // Tuesday 10:00–19:00
-        List<Instant> free = availability.freeStarts(jax, TUESDAY, 45);
+    void oneHourSlotsWithinWorkingHours() {
+        List<Instant> free = availability.freeStarts(barber("Nia"), TUESDAY); // 10:00–20:00
 
         assertThat(free.get(0)).isEqualTo(at(TUESDAY, "10:00"));
-        assertThat(free.get(free.size() - 1)).isEqualTo(at(TUESDAY, "18:15")); // 18:15 + 45 min = closing
-        assertThat(free).hasSize(34);
+        assertThat(free.get(free.size() - 1)).isEqualTo(at(TUESDAY, "19:00")); // 19:00 + 1 h = closing
+        assertThat(free).hasSize(10);
     }
 
     @Test
-    void noTimesOnADayOff() {
-        assertThat(availability.freeStarts(barber("Jax"), MONDAY.plusWeeks(1), 45)).isEmpty();
+    void noTimesOnADayOffOrWhenTheShopIsClosed() {
+        assertThat(availability.freeStarts(barber("Jax"), TUESDAY)).isEmpty(); // Jax's day off
+        assertThat(availability.freeStarts(barber("Nia"), MONDAY.plusWeeks(1))).isEmpty(); // shop closed
     }
 
     @Test
-    void dateExceptionOverridesWeeklyHours() {
-        Barber jax = barber("Jax");
-        jax.getExceptions().add(DayException.customHours(TUESDAY, LocalTime.of(12, 0), LocalTime.of(14, 0), "Dentist"));
-        barbers.save(jax);
-        List<Instant> free = availability.freeStarts(jax, TUESDAY, 60);
-        assertThat(free).containsExactly(at(TUESDAY, "12:00"), at(TUESDAY, "12:15"), at(TUESDAY, "12:30"),
-                at(TUESDAY, "12:45"), at(TUESDAY, "13:00"));
+    void slotsCountFromTheBarbersStartTime() {
+        Barber nia = barber("Nia");
+        nia.getExceptions().add(DayException.customHours(TUESDAY, LocalTime.of(10, 30), LocalTime.of(13, 30), "Late start"));
+        barbers.save(nia);
+        assertThat(availability.freeStarts(nia, TUESDAY))
+                .containsExactly(at(TUESDAY, "10:30"), at(TUESDAY, "11:30"), at(TUESDAY, "12:30"));
+    }
 
-        jax.getExceptions().set(0, DayException.dayOff(TUESDAY, "Holiday"));
-        barbers.save(jax);
-        assertThat(availability.freeStarts(jax, TUESDAY, 60)).isEmpty();
+    @Test
+    void dayOffExceptionClosesTheDay() {
+        Barber nia = barber("Nia");
+        nia.getExceptions().add(DayException.dayOff(TUESDAY, "Holiday"));
+        barbers.save(nia);
+        assertThat(availability.freeStarts(nia, TUESDAY)).isEmpty();
     }
 
     @Test
     void nothingSoonerThanOneHourFromNow() {
         clock.set(at(TUESDAY, "12:10"));
-        List<Instant> free = availability.freeStarts(barber("Jax"), TUESDAY, 45);
-        assertThat(free.get(0)).isEqualTo(at(TUESDAY, "13:15"));
+        assertThat(availability.freeStarts(barber("Nia"), TUESDAY).get(0)).isEqualTo(at(TUESDAY, "14:00"));
     }
 
     @Test
     void nothingMoreThanThirtyDaysAhead() {
-        assertThat(availability.freeStarts(barber("Jax"), TUESDAY.plusWeeks(4), 45)).isNotEmpty();
-        assertThat(availability.freeStarts(barber("Jax"), TUESDAY.plusWeeks(5), 45)).isEmpty();
+        assertThat(availability.freeStarts(barber("Nia"), TUESDAY.plusWeeks(4))).isNotEmpty();
+        assertThat(availability.freeStarts(barber("Nia"), TUESDAY.plusWeeks(5))).isEmpty();
     }
 
     @Test
-    void bookingBlocksOverlappingStartTimes() {
-        book("Skin Fade", "Jax", "10:00"); // 60 min: 10:00–11:00
-        List<Instant> free = availability.freeStarts(barber("Jax"), TUESDAY, 45);
-        assertThat(free).doesNotContain(at(TUESDAY, "10:00"), at(TUESDAY, "10:30"), at(TUESDAY, "10:45"));
+    void bookedSlotIsNoLongerFree() {
+        book("Nia", "10:00");
+        List<Instant> free = availability.freeStarts(barber("Nia"), TUESDAY);
+        assertThat(free).doesNotContain(at(TUESDAY, "10:00"));
         assertThat(free.get(0)).isEqualTo(at(TUESDAY, "11:00"));
     }
 
     @Test
-    void twentyFiveMinuteServiceBlocksThirtyMinutes() {
-        book("Line-Up", "Jax", "10:00"); // 25 min → blocks 10:00 and 10:15
-        List<Instant> free = availability.freeStarts(barber("Jax"), TUESDAY, 15);
-        assertThat(free).doesNotContain(at(TUESDAY, "10:00"), at(TUESDAY, "10:15")).contains(at(TUESDAY, "10:30"));
-    }
-
-    @Test
     void anyBarberCountsHowManyAreFree() {
-        var anyBarber = availability.freeStartsAnyBarber(barbers.findByActiveTrueOrderBySortOrderAsc(), TUESDAY, 45);
-        assertThat(anyBarber.get(at(TUESDAY, "10:00"))).isEqualTo(3); // Jax, Nia, Rook
-        assertThat(anyBarber.get(at(TUESDAY, "11:00"))).isEqualTo(4); // + Melo
+        var anyBarber = availability.freeStarts(null, barbers.findByActiveTrueOrderBySortOrderAsc(), TUESDAY);
+        assertThat(anyBarber.get(at(TUESDAY, "10:00"))).isEqualTo(5); // everyone except Jax
+
+        book("Nia", "10:00");
+        assertThat(availability.freeStarts(null, barbers.findByActiveTrueOrderBySortOrderAsc(), TUESDAY)
+                .get(at(TUESDAY, "10:00"))).isEqualTo(4);
     }
 
-    private void book(String service, String barber, String time) {
-        bookingService.create(new CreateBookingRequest(service(service).getId(), barber(barber).getId(), TUESDAY,
-                LocalTime.parse(time), "Test Customer", "0888123456", null));
+    private void book(String barber, String time) {
+        bookingService.create(new CreateBookingRequest(service("Street Cut").getId(), barber(barber).getId(), TUESDAY,
+                LocalTime.parse(time), "Test Customer", "0888123456", null, null));
     }
 }

@@ -9,8 +9,9 @@ import com.barbershop.model.BookingStatus;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 /**
- * A booking as shown to the customer who made it. The phone number is masked,
- * and {@code cancellable} says whether online cancellation is still open.
+ * A booking as shown to the customer who made it. The phone number is masked
+ * (null once the details are wiped), and {@code cancellable} says whether online
+ * cancellation is still open.
  */
 public record BookingDto(
         String code,
@@ -20,12 +21,12 @@ public record BookingDto(
         String barberName,
         LocalDate date,
         @JsonFormat(pattern = "HH:mm") LocalTime time,
-        int durationMin,
         Instant startsAt,
         Instant endsAt,
         BigDecimal price,
         String customerName,
         String phoneMasked,
+        String notes,
         boolean cancellable,
         Instant cancelDeadline) {
 }

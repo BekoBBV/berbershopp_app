@@ -1,7 +1,6 @@
 package com.barbershop.service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -77,8 +76,7 @@ public class BookingService {
                     + rules.maxUpcomingPerPhone() + " upcoming bookings. Please cancel one first or call the shop.");
         }
 
-        List<Barber> candidates = candidateBarbers(request.barberId(), service, start);
-        int blocks = rules.blocksFor(service.getDurationMin());
+        List<Barber> candidates = candidateBarbers(request.barberId(), start);
 
         // Try each free barber in turn. If someone else grabbed the slot a moment ago,
         // the database's unique slot index rejects the save and we move on.
@@ -89,11 +87,12 @@ public class BookingService {
             booking.setPriceAtBooking(service.getPrice());
             booking.setBarberId(barber.getId());
             booking.setStartsAt(start);
-            booking.setEndsAt(start.plus(Duration.ofMinutes(service.getDurationMin())));
-            booking.setSlots(availability.slotsFor(start, blocks));
+            booking.setEndsAt(availability.endOf(start));
+            booking.setSlots(List.of(start));
             booking.setCustomerName(request.customerName().trim());
             booking.setPhone(phone);
-            booking.setEmail(request.email() == null || request.email().isBlank() ? null : request.email().trim());
+            booking.setEmail(blankToNull(request.email()));
+            booking.setNotes(blankToNull(request.notes()));
             booking.setCreatedAt(clock.instant());
             if (trySave(booking)) {
                 log.info("Booked {} with {} at {}", booking.getCode(), barber.getName(), start);
@@ -152,10 +151,10 @@ public class BookingService {
     }
 
     /** The requested barber, or for "any barber" every free barber, least busy that day first. */
-    private List<Barber> candidateBarbers(String barberId, ServiceItem service, Instant start) {
+    private List<Barber> candidateBarbers(String barberId, Instant start) {
         if (barberId != null && !barberId.isBlank()) {
             Barber barber = catalog.activeBarber(barberId);
-            if (!availability.isFree(barber, start, service.getDurationMin())) {
+            if (!availability.isFree(barber, start)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Sorry, that time is not available. Please pick another time.");
             }
             return List.of(barber);
@@ -164,7 +163,7 @@ public class BookingService {
         Instant dayStart = date.atStartOfDay(rules.timezone()).toInstant();
         Instant dayEnd = date.plusDays(1).atStartOfDay(rules.timezone()).toInstant();
         List<Barber> free = catalog.activeBarbers().stream()
-                .filter(b -> availability.isFree(b, start, service.getDurationMin()))
+                .filter(b -> availability.isFree(b, start))
                 .sorted(Comparator.comparingLong(b -> bookings
                         .countStartingBetween(b.getId(), BookingStatus.BOOKED, dayStart, dayEnd)))
                 .toList();
@@ -199,6 +198,10 @@ public class BookingService {
         return e.getMessage() != null && e.getMessage().contains("no_double_booking");
     }
 
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private Instant cancelDeadline(Booking booking) {
         return booking.getStartsAt().minus(rules.cancelCutoff());
     }
@@ -215,12 +218,12 @@ public class BookingService {
                 barber == null ? null : barber.getName(),
                 local.toLocalDate(),
                 local.toLocalTime(),
-                (int) Duration.between(b.getStartsAt(), b.getEndsAt()).toMinutes(),
                 b.getStartsAt(),
                 b.getEndsAt(),
                 b.getPriceAtBooking(),
                 b.getCustomerName(),
                 PhoneNumbers.mask(b.getPhone()),
+                b.getNotes(),
                 cancellable,
                 deadline);
     }

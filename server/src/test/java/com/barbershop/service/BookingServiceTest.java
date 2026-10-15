@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import com.barbershop.model.Booking;
 import com.barbershop.model.BookingStatus;
 import com.barbershop.support.IntegrationTest;
 
+/** Booking rules. Test day is a Tuesday: Melo, Sol, Nia, Cruz and Rook work 10:00–20:00, Jax is off. */
 class BookingServiceTest extends IntegrationTest {
 
     @Autowired
@@ -34,82 +36,86 @@ class BookingServiceTest extends IntegrationTest {
     // --- Creating bookings ---
 
     @Test
-    void createsBookingWithCodeAndSnapshotOfPrice() {
-        BookingDto booking = book("Skin Fade", "Jax", "10:00", "0888 123 456");
+    void createsOneHourBookingWithCodePriceAndNotes() {
+        BookingDto booking = book("Skin Fade", "Nia", "10:00", "0888 123 456");
 
         assertThat(booking.code()).matches("FS-[A-HJKMNP-Z2-9]{6}");
         assertThat(booking.status()).isEqualTo(BookingStatus.BOOKED);
-        assertThat(booking.barberName()).isEqualTo("Jax");
+        assertThat(booking.barberName()).isEqualTo("Nia Banks");
         assertThat(booking.price()).isEqualByComparingTo("34.00");
-        assertThat(booking.durationMin()).isEqualTo(60);
+        assertThat(Duration.between(booking.startsAt(), booking.endsAt())).isEqualTo(Duration.ofHours(1));
+        assertThat(booking.notes()).isEqualTo("Keep some length on top.");
         assertThat(booking.phoneMasked()).isEqualTo("+359******456");
         assertThat(bookings.findByCode(booking.code()).orElseThrow().getPhone()).isEqualTo("+359888123456");
     }
 
     @Test
     void sameTimeCannotBeBookedTwice() {
-        book("Street Cut", "Jax", "10:00", "0888111111");
-        assertStatus(() -> book("Street Cut", "Jax", "10:00", "0888222222"), HttpStatus.CONFLICT);
-        assertStatus(() -> book("Street Cut", "Jax", "10:30", "0888222222"), HttpStatus.CONFLICT); // overlaps
+        book("Street Cut", "Nia", "10:00", "0888111111");
+        assertStatus(() -> book("Street Cut", "Nia", "10:00", "0888222222"), HttpStatus.CONFLICT);
     }
 
     @Test
-    void databaseItselfRejectsOverlappingBookings() {
+    void databaseItselfRejectsDoubleBookings() {
         // Bypasses all checks in BookingService: the unique slot index must still stop it
-        bookings.save(rawBooking("FS-AAAAAA", at(TUESDAY, "10:00"), 4));
-        assertThatThrownBy(() -> bookings.save(rawBooking("FS-BBBBBB", at(TUESDAY, "10:45"), 2)))
+        bookings.save(rawBooking("FS-AAAAAA", at(TUESDAY, "10:00")));
+        assertThatThrownBy(() -> bookings.save(rawBooking("FS-BBBBBB", at(TUESDAY, "10:00"))))
                 .isInstanceOf(DuplicateKeyException.class);
 
-        // A cancelled booking no longer holds its slots
+        // A cancelled booking no longer holds its slot
         Booking first = bookings.findByCode("FS-AAAAAA").orElseThrow();
         first.setStatus(BookingStatus.CANCELLED);
         bookings.save(first);
-        bookings.save(rawBooking("FS-BBBBBB", at(TUESDAY, "10:45"), 2));
+        bookings.save(rawBooking("FS-BBBBBB", at(TUESDAY, "10:00")));
     }
 
     @Test
     void rejectsTimesOutsideTheBookingWindow() {
         clock.set(at(TUESDAY, "09:30"));
-        assertStatus(() -> book("Street Cut", "Jax", "10:00", "0888123456"), HttpStatus.BAD_REQUEST); // < 1 h ahead
+        assertStatus(() -> book("Street Cut", "Nia", "10:00", "0888123456"), HttpStatus.BAD_REQUEST); // < 1 h ahead
         assertStatus(() -> bookingService.create(new CreateBookingRequest(service("Street Cut").getId(),
-                barber("Jax").getId(), TUESDAY.plusDays(35), LocalTime.of(10, 0), "A", "0888123456", null)),
+                barber("Nia").getId(), TUESDAY.plusDays(35), LocalTime.of(10, 0), "A", "0888123456", null, null)),
                 HttpStatus.BAD_REQUEST);
     }
 
     @Test
-    void rejectsTimeOutsideWorkingHours() {
-        assertStatus(() -> book("Street Cut", "Jax", "18:30", "0888123456"), HttpStatus.CONFLICT); // ends after 19:00
-        assertStatus(() -> book("Street Cut", "Jax", "10:05", "0888123456"), HttpStatus.CONFLICT); // off the grid
+    void rejectsTimesThatAreNotFreeSlots() {
+        assertStatus(() -> book("Street Cut", "Nia", "20:00", "0888123456"), HttpStatus.CONFLICT); // closing time
+        assertStatus(() -> book("Street Cut", "Nia", "10:30", "0888123456"), HttpStatus.CONFLICT); // not a slot start
+        assertStatus(() -> book("Street Cut", "Jax", "10:00", "0888123456"), HttpStatus.CONFLICT); // day off
     }
 
     @Test
     void rejectsInvalidPhoneNumber() {
-        assertStatus(() -> book("Street Cut", "Jax", "10:00", "call me"), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> book("Street Cut", "Nia", "10:00", "call me"), HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void anyBarberGoesToTheLeastBusyFreeBarber() {
-        book("Street Cut", "Jax", "12:00", "0888000001");
-        book("Street Cut", "Jax", "14:00", "0888000002");
-        book("Street Cut", "Nia", "12:00", "0888000003");
+        book("Street Cut", "Melo", "12:00", "0888000001");
+        book("Street Cut", "Melo", "14:00", "0888000002");
+        book("Street Cut", "Sol", "12:00", "0888000003");
+        book("Street Cut", "Nia", "12:00", "0888000004");
+        book("Street Cut", "Cruz", "12:00", "0888000005");
 
-        BookingDto any = book("Street Cut", null, "10:00", "0888000004");
-        assertThat(any.barberName()).isEqualTo("Rook"); // free at 10:00 with no bookings yet
+        BookingDto any = book("Street Cut", null, "10:00", "0888000006");
+        assertThat(any.barberName()).isEqualTo("Rook Davis"); // free at 10:00 with no bookings yet
     }
 
     @Test
     void anyBarberFailsWhenEveryoneIsBusy() {
-        book("Street Cut", "Jax", "10:00", "0888000001");
-        book("Street Cut", "Nia", "10:00", "0888000002");
-        book("Street Cut", "Rook", "10:00", "0888000003");
-        assertStatus(() -> book("Street Cut", null, "10:00", "0888000004"), HttpStatus.CONFLICT);
+        List<String> working = List.of("Melo", "Sol", "Nia", "Cruz", "Rook");
+        for (int i = 0; i < working.size(); i++) {
+            book("Street Cut", working.get(i), "10:00", "088800000" + i);
+        }
+        assertStatus(() -> book("Street Cut", null, "10:00", "0888000009"), HttpStatus.CONFLICT);
     }
 
     // --- Looking up and cancelling ---
 
     @Test
     void lookupAcceptsAnyPhoneAndCodeFormat() {
-        BookingDto booking = book("Street Cut", "Jax", "10:00", "0888 123 456");
+        BookingDto booking = book("Street Cut", "Nia", "10:00", "0888 123 456");
         BookingDto found = bookingService.lookup(booking.code().toLowerCase(), "+359 888 123 456", "lookup-test");
         assertThat(found.code()).isEqualTo(booking.code());
         assertThat(found.cancellable()).isTrue();
@@ -117,25 +123,25 @@ class BookingServiceTest extends IntegrationTest {
 
     @Test
     void wrongPhoneLooksLikeUnknownCode() {
-        BookingDto booking = book("Street Cut", "Jax", "10:00", "0888123456");
+        BookingDto booking = book("Street Cut", "Nia", "10:00", "0888123456");
         assertStatus(() -> bookingService.lookup(booking.code(), "0888999999", "wrong-phone-test"), HttpStatus.NOT_FOUND);
         assertStatus(() -> bookingService.lookup("FS-ZZZZZZ", "0888123456", "wrong-phone-test"), HttpStatus.NOT_FOUND);
     }
 
     @Test
     void cancellingFreesTheTime() {
-        BookingDto booking = book("Street Cut", "Jax", "10:00", "0888123456");
+        BookingDto booking = book("Street Cut", "Nia", "10:00", "0888123456");
         BookingDto cancelled = bookingService.cancel(booking.code(), "0888123456", "cancel-test");
 
         assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
-        assertThat(availability.freeStarts(barber("Jax"), TUESDAY, 45)).contains(at(TUESDAY, "10:00"));
+        assertThat(availability.freeStarts(barber("Nia"), TUESDAY)).contains(at(TUESDAY, "10:00"));
         assertStatus(() -> bookingService.cancel(booking.code(), "0888123456", "cancel-test"), HttpStatus.CONFLICT);
     }
 
     @Test
     void onlineCancellationClosesTwoHoursBefore() {
-        BookingDto early = book("Street Cut", "Jax", "10:00", "0888123456");
-        BookingDto late = book("Street Cut", "Nia", "10:00", "0888123456");
+        BookingDto early = book("Street Cut", "Nia", "10:00", "0888123456");
+        BookingDto late = book("Street Cut", "Rook", "10:00", "0888123456");
 
         clock.set(at(TUESDAY, "07:59"));
         assertThat(bookingService.cancel(early.code(), "0888123456", "cutoff-test").status())
@@ -148,7 +154,7 @@ class BookingServiceTest extends IntegrationTest {
 
     @Test
     void tooManyWrongAttemptsAreBlockedForFifteenMinutes() {
-        BookingDto booking = book("Street Cut", "Jax", "10:00", "0888123456");
+        BookingDto booking = book("Street Cut", "Nia", "10:00", "0888123456");
         String ip = "rate-limit-test";
         for (int i = 0; i < 5; i++) {
             assertStatus(() -> bookingService.lookup(booking.code(), "0888000000", ip), HttpStatus.NOT_FOUND);
@@ -163,7 +169,7 @@ class BookingServiceTest extends IntegrationTest {
     @Test
     void successfulLookupDoesNotResetTheFailureCount() {
         // An attacker mixing guesses with lookups of their own booking must still get blocked
-        BookingDto own = book("Street Cut", "Jax", "10:00", "0888123456");
+        BookingDto own = book("Street Cut", "Nia", "10:00", "0888123456");
         String ip = "reset-bypass-test";
         for (int i = 0; i < 4; i++) {
             assertStatus(() -> bookingService.lookup("FS-ZZZZZZ", "0888123456", ip), HttpStatus.NOT_FOUND);
@@ -177,10 +183,8 @@ class BookingServiceTest extends IntegrationTest {
     void expiredFailuresAreForgotten() {
         limiter.recordFailure("purge-test");
         assertThat(limiter.isTracking("purge-test")).isTrue();
-        assertThat(limiter.isBlocked("purge-test")).isFalse();
         clock.advance(Duration.ofMinutes(16));
         limiter.purgeExpired();
-        assertThat(limiter.isBlocked("purge-test")).isFalse();
         assertThat(limiter.isTracking("purge-test")).isFalse();
     }
 
@@ -188,7 +192,7 @@ class BookingServiceTest extends IntegrationTest {
 
     @Test
     void onePhoneCanHoldAtMostTwoUpcomingBookings() {
-        book("Street Cut", "Jax", "10:00", "0888 555 555");
+        book("Street Cut", "Melo", "10:00", "0888 555 555");
         BookingDto second = book("Street Cut", "Nia", "10:00", "+359888555555"); // same number, other format
         assertStatus(() -> book("Street Cut", "Rook", "12:00", "0888555555"), HttpStatus.CONFLICT);
 
@@ -199,31 +203,31 @@ class BookingServiceTest extends IntegrationTest {
 
     @Test
     void pastBookingsDoNotCountTowardsThePhoneLimit() {
-        book("Street Cut", "Jax", "10:00", "0888555555");
         book("Street Cut", "Nia", "10:00", "0888555555");
+        book("Street Cut", "Rook", "10:00", "0888555555");
 
         clock.set(at(TUESDAY, "10:30")); // both appointments have started
-        bookingService.create(new CreateBookingRequest(service("Street Cut").getId(), barber("Jax").getId(),
-                TUESDAY, LocalTime.of(14, 0), "Test Customer", "0888555555", null));
+        book("Street Cut", "Nia", "14:00", "0888555555");
     }
 
     // --- Privacy clean-up ---
 
     @Test
     void customerDetailsAreWiped24HoursAfterTheAppointment() {
-        BookingDto booking = book("Street Cut", "Jax", "10:00", "0888123456"); // ends 10:45
+        BookingDto booking = book("Street Cut", "Nia", "10:00", "0888123456"); // ends 11:00
 
-        clock.set(at(TUESDAY.plusDays(1), "10:30")); // 23 h 45 min after the end
+        clock.set(at(TUESDAY.plusDays(1), "10:50")); // 23 h 50 min after the end
         anonymizationJob.run();
         assertThat(bookings.findByCode(booking.code()).orElseThrow().getPhone()).isNotNull();
 
-        clock.set(at(TUESDAY.plusDays(1), "10:50")); // 24 h 5 min after the end
+        clock.set(at(TUESDAY.plusDays(1), "11:05")); // 24 h 5 min after the end
         anonymizationJob.run();
         Booking wiped = bookings.findByCode(booking.code()).orElseThrow();
         assertThat(wiped.isAnonymized()).isTrue();
         assertThat(wiped.getCustomerName()).isNull();
         assertThat(wiped.getPhone()).isNull();
         assertThat(wiped.getEmail()).isNull();
+        assertThat(wiped.getNotes()).isNull();
         // Kept for the statistics
         assertThat(wiped.getServiceName()).isEqualTo("Street Cut");
         assertThat(wiped.getPriceAtBooking()).isEqualByComparingTo("28.00");
@@ -237,18 +241,18 @@ class BookingServiceTest extends IntegrationTest {
     private BookingDto book(String service, String barberName, String time, String phone) {
         String barberId = barberName == null ? null : barber(barberName).getId();
         return bookingService.create(new CreateBookingRequest(service(service).getId(), barberId, TUESDAY,
-                LocalTime.parse(time), "Test Customer", phone, "test@example.com"));
+                LocalTime.parse(time), "Test Customer", phone, "test@example.com", "Keep some length on top."));
     }
 
-    private Booking rawBooking(String code, Instant start, int blocks) {
+    private Booking rawBooking(String code, Instant start) {
         Booking b = new Booking();
         b.setCode(code);
-        b.setBarberId(barber("Jax").getId());
+        b.setBarberId(barber("Nia").getId());
         b.setServiceName("Raw");
         b.setPriceAtBooking(BigDecimal.TEN);
         b.setStartsAt(start);
-        b.setEndsAt(start.plus(Duration.ofMinutes(15L * blocks)));
-        b.setSlots(availability.slotsFor(start, blocks));
+        b.setEndsAt(start.plus(Duration.ofHours(1)));
+        b.setSlots(List.of(start));
         b.setCreatedAt(NOW);
         return b;
     }

@@ -13,8 +13,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record BookingRules(
         /** The shop's timezone; opening hours are local times in this zone. */
         @DefaultValue("Europe/Sofia") ZoneId timezone,
-        /** Length of one block in the schedule grid. */
-        @DefaultValue("15m") Duration slotLength,
+        /** Length of every appointment; free times start every slot length from the barber's start time. */
+        @DefaultValue("60m") Duration slotLength,
         /** Earliest bookable start, counted from now. */
         @DefaultValue("1h") Duration minNotice,
         /** How many days ahead customers can book. */
@@ -28,10 +28,4 @@ public record BookingRules(
         /** Failed code + phone lookups allowed per IP within {@link #lookupWindow}. */
         @DefaultValue("5") int maxFailedLookups,
         @DefaultValue("15m") Duration lookupWindow) {
-
-    /** Number of grid blocks a service occupies, rounded up (25 min → 2 blocks = 30 min). */
-    public int blocksFor(int durationMin) {
-        long slotMin = slotLength.toMinutes();
-        return (int) ((durationMin + slotMin - 1) / slotMin);
-    }
 }

@@ -1,0 +1,44 @@
+package com.barbershop.controller;
+
+import java.time.Clock;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.barbershop.dto.CreateMessageRequest;
+import com.barbershop.model.Message;
+import com.barbershop.repository.MessageRepository;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/api/messages")
+@Tag(name = "Contact", description = "Contact form (public)")
+public class MessageController {
+
+    private final MessageRepository messages;
+    private final Clock clock;
+
+    public MessageController(MessageRepository messages, Clock clock) {
+        this.messages = messages;
+        this.clock = clock;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Send a message to the shop")
+    public void create(@Valid @RequestBody CreateMessageRequest request) {
+        Message message = new Message();
+        message.setName(request.name().trim());
+        message.setContact(request.contact().trim());
+        message.setText(request.text().trim());
+        message.setCreatedAt(clock.instant());
+        messages.save(message);
+    }
+}

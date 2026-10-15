@@ -12,7 +12,6 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -98,45 +97,32 @@ public class DataSeeder implements ApplicationRunner {
 
     private void seedServices() {
         services.saveAll(List.of(
-                new ServiceItem("Street Cut", "Consultation, tailored cut and finish.", 45, new BigDecimal("28.00"), "#2EC4B6", 1),
-                new ServiceItem("Skin Fade", "Skin-tight fade with a crisp shape-up.", 60, new BigDecimal("34.00"), "#E4007C", 2),
-                new ServiceItem("Line-Up", "Clean edges, neck and detail work.", 25, new BigDecimal("18.00"), "#FF7A00", 3),
-                new ServiceItem("Beard Sculpt", "Beard shaping, hot towel and line work.", 30, new BigDecimal("20.00"), "#7B5CFF", 4),
-                new ServiceItem("Cut + Beard", "The full reset: haircut plus beard sculpt.", 75, new BigDecimal("45.00"), "#C6F432", 5)));
+                new ServiceItem("Street Cut", "Consultation, tailored cut and finish.", new BigDecimal("28.00"), "MD 01", "blue", 1),
+                new ServiceItem("Skin Fade", "Skin-tight fade with a crisp shape-up.", new BigDecimal("34.00"), "MD 02", "sunset", 2),
+                new ServiceItem("Line-Up", "Clean edges, neck and detail work.", new BigDecimal("18.00"), "MD 03", "lime", 3),
+                new ServiceItem("Beard Sculpt", "Shape, hot towel and razor finish.", new BigDecimal("22.00"), "MD 04", "mint", 4),
+                new ServiceItem("Cut + Beard", "The full reset from hairline to jawline.", new BigDecimal("46.00"), "MD 05", "violet", 5)));
         log.info("Seeded services");
     }
 
+    /** Every barber works the shop hours except for one personal day off. */
     private void seedBarbers() {
-        LocalTime ten = LocalTime.of(10, 0);
-        LocalTime eleven = LocalTime.of(11, 0);
-        LocalTime noon = LocalTime.of(12, 0);
-        LocalTime five = LocalTime.of(17, 0);
-        LocalTime six = LocalTime.of(18, 0);
-        LocalTime seven = LocalTime.of(19, 0);
-        LocalTime eight = LocalTime.of(20, 0);
-
         barbers.saveAll(List.of(
-                barber("Jax", "The Fade Doctor", "Skin fades and razor-sharp shape-ups.", 1,
-                        hours(ten, seven, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY)),
-                barber("Melo", "Texture King", "Curls, crops and textured tops.", 2,
-                        hours(eleven, eight, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY)),
-                barber("Sol", "Old School", "Classic scissor cuts and hot-towel shaves.", 3,
-                        concat(hours(ten, six, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY), hours(eleven, five, SUNDAY))),
-                barber("Nia", "Detail Queen", "Line-ups, designs and beard sculpting.", 4,
-                        concat(hours(ten, seven, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), hours(eleven, five, SUNDAY))),
-                barber("Cruz", "Night Shift", "Late appointments and bold colour work.", 5,
-                        concat(hours(noon, eight, THURSDAY, FRIDAY, SATURDAY), hours(eleven, five, SUNDAY))),
-                barber("Rook", "The New Wave", "Modern mullets, mohawks and freestyle.", 6,
-                        hours(ten, seven, TUESDAY, WEDNESDAY, FRIDAY, SATURDAY))));
+                barber("Jax Monroe", "@jaxcuts", "Precision fades", "Sharp gradients and immaculate detail work.", "red", 1, TUESDAY),
+                barber("Melo King", "@melomade", "Texture specialist", "Movement, texture and effortless shape.", "orange", 2, WEDNESDAY),
+                barber("Sol Reyes", "@solshapes", "Modern classics", "Classic technique with a new-school silhouette.", "yellow", 3, THURSDAY),
+                barber("Nia Banks", "@niabladed", "Creative cuts", "Graphic lines, bold shapes and clean finishes.", "green", 4, FRIDAY),
+                barber("Cruz Lee", "@cruzcontrol", "Scissor work", "Technical scissor cuts built to grow out right.", "cyan", 5, SATURDAY),
+                barber("Rook Davis", "@rookfade", "Fade architect", "Low, mid or high—every blend lands clean.", "purple", 6, SUNDAY)));
         log.info("Seeded barbers");
     }
 
     private void seedReviews() {
         Instant now = Instant.now();
         reviews.saveAll(List.of(
-                new Review("Martin K.", 5, "Best skin fade in Plovdiv. Booked online in a minute.", true, now.minus(3, ChronoUnit.DAYS)),
-                new Review("Georgi P.", 5, "Great vibe in Kapana, Jax knows exactly what he's doing.", true, now.minus(9, ChronoUnit.DAYS)),
-                new Review("Alex D.", 4, "Sharp line-up, friendly crew. Will be back.", true, now.minus(20, ChronoUnit.DAYS))));
+                new Review("Mira K.", 5, "The cleanest fade I’ve had in Plovdiv.", true, now.minus(3, ChronoUnit.DAYS)),
+                new Review("Daniel P.", 5, "Great energy, sharp details, right on time.", true, now.minus(9, ChronoUnit.DAYS)),
+                new Review("Theo R.", 4, "Easy booking and a brilliant cut.", true, now.minus(20, ChronoUnit.DAYS))));
         log.info("Seeded reviews");
     }
 
@@ -153,24 +139,20 @@ public class DataSeeder implements ApplicationRunner {
         log.info("Created admin login '{}'", adminUsername);
     }
 
-    private static Barber barber(String name, String nickname, String bio, int sortOrder, List<WorkingHours> weeklyHours) {
-        Barber barber = new Barber(name, nickname, bio, null, sortOrder);
-        barber.setWeeklyHours(weeklyHours);
+    /** Shop opening hours: Monday closed, Tue–Fri 10–20, Saturday 9–19, Sunday 10–17. */
+    private static final List<WorkingHours> SHOP_HOURS = List.of(
+            new WorkingHours(TUESDAY, LocalTime.of(10, 0), LocalTime.of(20, 0)),
+            new WorkingHours(WEDNESDAY, LocalTime.of(10, 0), LocalTime.of(20, 0)),
+            new WorkingHours(THURSDAY, LocalTime.of(10, 0), LocalTime.of(20, 0)),
+            new WorkingHours(FRIDAY, LocalTime.of(10, 0), LocalTime.of(20, 0)),
+            new WorkingHours(SATURDAY, LocalTime.of(9, 0), LocalTime.of(19, 0)),
+            new WorkingHours(SUNDAY, LocalTime.of(10, 0), LocalTime.of(17, 0)));
+
+    private static Barber barber(String name, String handle, String specialty, String bio, String accent,
+            int sortOrder, DayOfWeek dayOff) {
+        Barber barber = new Barber(name, handle, specialty, bio, accent, sortOrder);
+        barber.setWeeklyHours(SHOP_HOURS.stream().filter(h -> h.day() != dayOff).toList());
         return barber;
-    }
-
-    private static List<WorkingHours> hours(LocalTime start, LocalTime end, DayOfWeek... days) {
-        List<WorkingHours> list = new ArrayList<>();
-        for (DayOfWeek day : days) {
-            list.add(new WorkingHours(day, start, end));
-        }
-        return list;
-    }
-
-    private static List<WorkingHours> concat(List<WorkingHours> a, List<WorkingHours> b) {
-        List<WorkingHours> list = new ArrayList<>(a);
-        list.addAll(b);
-        return list;
     }
 
 }

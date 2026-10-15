@@ -6,7 +6,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
- * A service the shop offers, e.g. "Skin Fade".
+ * A service the shop offers, e.g. "Skin Fade". Every service takes one fixed
+ * appointment slot (see app.booking.slot-length), so it has no duration of its own.
  * Named ServiceItem so it does not clash with Spring's @Service annotation.
  */
 @Document("services")
@@ -16,22 +17,23 @@ public class ServiceItem {
     private String id;
     private String name;
     private String description;
-    private int durationMin;
     private BigDecimal price;
-    /** Card colour used by the frontend, e.g. "#2EC4B6". */
-    private String color;
+    /** Card label shown on the MiniDisc, e.g. "MD 01". */
+    private String label;
+    /** Key of the frontend colour palette for this service, e.g. "blue" or "sunset". */
+    private String palette;
     private int sortOrder;
     private boolean active = true;
 
     public ServiceItem() {
     }
 
-    public ServiceItem(String name, String description, int durationMin, BigDecimal price, String color, int sortOrder) {
+    public ServiceItem(String name, String description, BigDecimal price, String label, String palette, int sortOrder) {
         this.name = name;
         this.description = description;
-        this.durationMin = durationMin;
         this.price = price;
-        this.color = color;
+        this.label = label;
+        this.palette = palette;
         this.sortOrder = sortOrder;
     }
 
@@ -44,14 +46,14 @@ public class ServiceItem {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
-    public int getDurationMin() { return durationMin; }
-    public void setDurationMin(int durationMin) { this.durationMin = durationMin; }
-
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
 
-    public String getColor() { return color; }
-    public void setColor(String color) { this.color = color; }
+    public String getLabel() { return label; }
+    public void setLabel(String label) { this.label = label; }
+
+    public String getPalette() { return palette; }
+    public void setPalette(String palette) { this.palette = palette; }
 
     public int getSortOrder() { return sortOrder; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }

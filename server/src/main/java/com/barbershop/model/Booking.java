@@ -13,10 +13,11 @@ import org.springframework.data.mongodb.core.mapping.Document;
 /**
  * One appointment.
  *
- * No double booking: {@code slots} lists the start of every 15-minute block the
- * appointment covers. The unique index below lets each (barber, slot) pair appear
- * in only one BOOKED booking, so MongoDB itself rejects an overlapping booking,
- * even when two customers press "Book" at the same moment.
+ * No double booking: {@code slots} lists the appointment slot(s) the booking takes.
+ * The unique index below lets each (barber, slot) pair appear in only one BOOKED
+ * booking, so MongoDB itself rejects an overlapping booking, even when two customers
+ * press "Book" at the same moment. With fixed-length appointments this is one slot,
+ * but the list keeps working if longer appointments are ever added.
  */
 @Document("bookings")
 @CompoundIndex(name = "no_double_booking", def = "{ 'barberId': 1, 'slots': 1 }",
@@ -47,6 +48,8 @@ public class Booking {
     @Indexed(sparse = true)
     private String phone;
     private String email;
+    /** "Anything your barber should know?" (optional, max 300 characters). */
+    private String notes;
     private boolean anonymized;
 
     private Instant createdAt;
@@ -90,6 +93,9 @@ public class Booking {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
 
     public boolean isAnonymized() { return anonymized; }
     public void setAnonymized(boolean anonymized) { this.anonymized = anonymized; }
