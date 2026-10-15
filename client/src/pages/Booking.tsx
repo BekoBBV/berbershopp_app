@@ -31,9 +31,18 @@ import {
 import { useBooking } from "../features/booking/BookingContext"
 import { ApiError, api } from "../lib/api"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
-import type { Availability, Barber, Booking, Service } from "../lib/types"
+import type { Availability, Barber, Booking, Day, Service } from "../lib/types"
 
 const steps = ["Service", "Barber", "Time", "Details"]
+const weekdays: Day[] = [
+  "SUNDAY",
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+]
 const initials = (name: string) =>
   name
     .split(" ")
@@ -316,6 +325,22 @@ export function TimeStep() {
       .finally(() => setLoading(false))
   }
   useEffect(load, [draft.serviceId, draft.barberId])
+  // Why a day has no times: nobody (or the chosen barber) works that weekday,
+  // today's remaining times have passed, or every chair is taken.
+  const emptyDayLabel = (date: string) => {
+    const weekday = weekdays[new Date(`${date}T12:00:00Z`).getUTCDay()]
+    const working = catalog.barbers.filter((barber) =>
+      barber.weeklyHours.some((hours) => hours.day === weekday),
+    )
+    if (!working.length) return "Closed"
+    if (
+      draft.barberId !== "any" &&
+      !working.some((barber) => barber.id === draft.barberId)
+    )
+      return "Day off"
+    if (date === availability?.days[0]?.date) return "No more times today"
+    return "Fully booked"
+  }
   if (!draft.serviceId || !draft.barberId)
     return <Navigate to="/book/barber" replace />
   if (catalog.loading || catalog.error)
@@ -375,7 +400,7 @@ export function TimeStep() {
                   ))}
                 </div>
               ) : (
-                <p>Fully booked</p>
+                <p>{emptyDayLabel(day.date)}</p>
               )}
             </div>
           ))}
