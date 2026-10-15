@@ -11,22 +11,26 @@ University project · 2 people (you + Claude) · target: ~1 week
 - **Manage booking** page: enter code + phone number → view / cancel (cutoff, e.g. 2 h before start)
 - Leave a review, send a contact message
 
-**Admin dashboard (only the owner/barbers log in)**
-- Appointments: today / calendar view, filter by barber, mark done / no-show / cancel
-- Manage services (name, duration, price), barbers (photo, bio), working hours & days off
-- Moderate reviews, read contact messages
-- Simple stats: bookings this week, revenue estimate, busiest barber
+**Staff area (only staff log in): two roles**
+- **Barber** (one login per barber): sees and manages **only their own** appointments (mark done / no-show / cancel), and their own working hours & days off
+- **Admin** (the owner, one account): sees **everything**
+  - All appointments: today / calendar view, filter by barber
+  - Manage services (name, duration, price), barbers (photo, bio, login), everyone's hours & days off
+  - Moderate reviews, read contact messages
+  - Simple stats: bookings this week, revenue estimate, busiest barber
 
 **Rules the backend enforces**
-- No double booking: a slot is free only if it fits inside the barber's working hours and overlaps no active booking (checked inside a DB transaction)
+- No double booking: a slot is free only if it fits inside the barber's working hours and overlaps no active booking (unique slot index in MongoDB)
 - Slots generated from service duration (e.g. 15-min grid)
 - Cancel only with matching code **and** phone
+- Barbers can only access their own bookings (checked on the server, not just hidden in the UI)
+- **Customer data is not kept after the appointment** (see §8 Data retention)
 
 ## 2. Tech stack
 
 | Layer | Choice | Why |
 |---|---|---|
-| Design | **Figma** (design system + desktop 1440 / mobile 390) | Same workflow as your Bozhikov project |
+| Design | **Fade Street** (Plovdiv street/Y2K style). Figma Make prototype = source for frontend look & code; plus a **classic Figma design file** (design system + desktop 1440 / mobile 390) built to match it | Polished, presentable design deliverable |
 | Frontend | **React + TypeScript + Vite + Tailwind CSS**, React Router | Same stack as your last Figma → code export |
 | Backend | **Spring Boot 4.1, Java 17 target** (built and run with OpenJDK 27 in IntelliJ; Maven wrapper) — Spring Web, Spring Data MongoDB, Spring Security, Validation, Mail | Your choice |
 | Database | **MongoDB** — Atlas free cluster (or local Community Server) | Your choice; Atlas needs no install |
@@ -39,27 +43,40 @@ University project · 2 people (you + Claude) · target: ~1 week
 
 ## 3. Data model (MongoDB collections)
 
-- `services` — name, description, durationMin, price, active
-- `barbers` — name, bio, photoUrl, active, **workingHours** (embedded: weekday, start, end), **timeOff** (embedded: dates)
-- `bookings` — **code** (unique), serviceId, barberId, startsAt, endsAt, **slots[]**, customerName, **phone**, email?, status (`booked` / `cancelled` / `done` / `no_show`), createdAt
-- `Review` — name, rating 1–5, text, approved
-- `Message` — name, email/phone, text, read
-- `Admin` — email, passwordHash
+- `services` — name, description, durationMin, price (€), color (for the Make cards), active
+- `barbers` — name, nickname, bio, photoUrl, active, **weeklyHours** (embedded: weekday, start, end), **exceptions** (embedded: date, closed or custom hours)
+- `bookings` — **code** (unique), serviceId, barberId, startsAt, endsAt, **slots[]**, **priceAtBooking**, status (`BOOKED` / `CANCELLED` / `DONE` / `NO_SHOW`), customerName, **phone** (normalised), email?, anonymized, createdAt
+- `users` — username, passwordHash, **role** (`ADMIN` / `BARBER`), barberId (for barbers), active
+- `reviews` — name, rating 1–5, text, approved
+- `messages` — name, contact, text, read
+
+### Booking rules (agreed)
+| Rule | Value |
+|---|---|
+| Booking code | `FS-` + 6 chars, no look-alikes (0/O, 1/I/L), e.g. `FS-7K3QXM` |
+| Lookup / cancel brute-force limit | ~5 failed code+phone attempts per 15 min per IP |
+| Online cancellation cutoff | **2 hours** before start |
+| Booking window | from **1 hour** from now up to **30 days** ahead |
+| Slot grid | 15 min |
+| "Any barber" | shows free times across all barbers; server assigns a free one |
+| Phone numbers | normalised to E.164, Bulgarian default (`0888 123 456` → `+359888123456`) |
+| Data retention | hourly job anonymises name/phone/email 24 h after the appointment ends |
+| Staff accounts | admin auto-created on first start (password from secrets file); admin creates barber logins and resets passwords; no "forgot password" emails |
 
 ## 4. API (sketch)
 
 Public
 - `GET /api/services`, `GET /api/barbers`, `GET /api/reviews`
-- `GET /api/availability?serviceId&barberId&date` → free slots
-- `POST /api/bookings` → `{ code }`
+- `GET /api/availability?serviceId&barberId|any&date` → free slots
+- `POST /api/bookings` → `{ code, ...summary }`
 - `POST /api/bookings/lookup` `{ code, phone }` → booking
 - `POST /api/bookings/cancel` `{ code, phone }`
 - `POST /api/reviews`, `POST /api/messages`
 
-Admin (`/api/admin/*`, JWT required)
-- login / logout / me
-- CRUD services, barbers, working hours, time off
-- list / update bookings, moderate reviews, read messages, stats
+Staff (`/api/staff/*`, JWT required)
+- `POST /api/auth/login`, `GET /api/auth/me`
+- **BARBER and ADMIN:** own bookings (list, mark done / no-show / cancel), own hours & exceptions
+- **ADMIN only** (`/api/admin/*`): all bookings, CRUD services, barbers, users; everyone's hours; moderate reviews; messages; stats
 
 ## 5. Phases
 
@@ -91,3 +108,9 @@ ProjectBarberShop/
 - Barbershop name & visual vibe (classic/vintage, modern/minimal, dark/premium…)
 - Language: English, Bulgarian, or both (toggle)?
 - Deploy online, or local demo only?
+
+## 8. Decisions log
+- **Design:** Fade Street style from the user's Figma Make file (https://www.figma.com/make/fbBG9cgnJ3Na3vb8Gtxp5K). User is still tweaking it; afterwards we reuse its frontend and connect it to our Spring API (its Supabase backend is dropped). A classic Figma design file is made to match.
+- **Cancelling:** booking code + phone number (not Make's secret-link approach).
+- **Staff logins:** one per barber (own appointments only) + one admin (everything).
+- **Data retention:** **anonymise, don't delete.** A scheduled Spring job (hourly) wipes the customer's name, phone and email **24 h after the appointment ends**; the booking itself (service, barber, time, price, status) stays so admin stats keep working. The 24 h gives barbers time to mark done / no-show.

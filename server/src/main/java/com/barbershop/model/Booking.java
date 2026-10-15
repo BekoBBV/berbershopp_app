@@ -1,0 +1,101 @@
+package com.barbershop.model;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/**
+ * One appointment.
+ *
+ * No double booking: {@code slots} lists the start of every 15-minute block the
+ * appointment covers. The unique index below lets each (barber, slot) pair appear
+ * in only one BOOKED booking, so MongoDB itself rejects an overlapping booking,
+ * even when two customers press "Book" at the same moment.
+ */
+@Document("bookings")
+@CompoundIndex(name = "no_double_booking", def = "{ 'barberId': 1, 'slots': 1 }",
+        unique = true, partialFilter = "{ 'status': 'BOOKED' }")
+@CompoundIndex(name = "barber_schedule", def = "{ 'barberId': 1, 'startsAt': 1 }")
+public class Booking {
+
+    @Id
+    private String id;
+    @Indexed(unique = true)
+    private String code;
+
+    private String serviceId;
+    /** Copied at booking time so history survives renaming or deleting the service. */
+    private String serviceName;
+    private BigDecimal priceAtBooking;
+    private String barberId;
+
+    private Instant startsAt;
+    @Indexed
+    private Instant endsAt;
+    private List<Instant> slots = new ArrayList<>();
+    private BookingStatus status = BookingStatus.BOOKED;
+
+    // Customer details: wiped 24 h after the appointment ends (see anonymized)
+    private String customerName;
+    /** Normalised phone number, e.g. +359888123456. */
+    private String phone;
+    private String email;
+    private boolean anonymized;
+
+    private Instant createdAt;
+    private Instant cancelledAt;
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getServiceId() { return serviceId; }
+    public void setServiceId(String serviceId) { this.serviceId = serviceId; }
+
+    public String getServiceName() { return serviceName; }
+    public void setServiceName(String serviceName) { this.serviceName = serviceName; }
+
+    public BigDecimal getPriceAtBooking() { return priceAtBooking; }
+    public void setPriceAtBooking(BigDecimal priceAtBooking) { this.priceAtBooking = priceAtBooking; }
+
+    public String getBarberId() { return barberId; }
+    public void setBarberId(String barberId) { this.barberId = barberId; }
+
+    public Instant getStartsAt() { return startsAt; }
+    public void setStartsAt(Instant startsAt) { this.startsAt = startsAt; }
+
+    public Instant getEndsAt() { return endsAt; }
+    public void setEndsAt(Instant endsAt) { this.endsAt = endsAt; }
+
+    public List<Instant> getSlots() { return slots; }
+    public void setSlots(List<Instant> slots) { this.slots = slots; }
+
+    public BookingStatus getStatus() { return status; }
+    public void setStatus(BookingStatus status) { this.status = status; }
+
+    public String getCustomerName() { return customerName; }
+    public void setCustomerName(String customerName) { this.customerName = customerName; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public boolean isAnonymized() { return anonymized; }
+    public void setAnonymized(boolean anonymized) { this.anonymized = anonymized; }
+
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
+}
