@@ -117,14 +117,14 @@ public class StaffBookingService {
                     throw notActive("Only booked appointments can be cancelled; this one is "
                             + current.name().toLowerCase().replace('_', '-'));
                 }
-                booking.setCancelledAt(now);
             }
         }
         if (current == newStatus) {
             return toDto(booking, barbers.findById(booking.getBarberId()).orElse(null));
         }
-        booking.setStatus(newStatus);
-        Booking saved = bookings.save(booking);
+        Booking saved = bookingService.changeStatus(bookingId, current, newStatus)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT,
+                        "This booking was just changed by someone else. Reload and try again."));
         log.info("{} set {} to {}", user.username(), saved.getCode(), newStatus);
 
         Barber barber = barbers.findById(saved.getBarberId()).orElse(null);

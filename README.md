@@ -91,7 +91,7 @@ cd server
 ./mvnw test
 ```
 
-92 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+96 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 ## Project structure
 
@@ -102,7 +102,8 @@ server/
   controller/           REST endpoints: public (/api/...), barber (/api/staff/...), admin (/api/admin/...)
   service/              booking logic: availability, bookings, emails, privacy jobs, staff login, schedules, stats
   model/ repository/    MongoDB documents and data access
-docs/figma-make-prompt  the frontend/backend contract the design was built against
+docs/api.md             the API reference (every endpoint, type and error code)
+docs/figma-make-prompt  the prompt the Figma Make design was built from (kept as a record)
 PLAN.md                 working plan, phases and decisions log
 ```
 

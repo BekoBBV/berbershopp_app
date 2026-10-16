@@ -11,6 +11,10 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -36,9 +40,11 @@ public class ScheduleService {
     private final BarberRepository barbers;
     private final BookingRules rules;
     private final Clock clock;
+    private final MongoTemplate mongo;
 
-    public ScheduleService(BarberRepository barbers, BookingRules rules, Clock clock) {
+    public ScheduleService(BarberRepository barbers, BookingRules rules, Clock clock, MongoTemplate mongo) {
         this.barbers = barbers;
+        this.mongo = mongo;
         this.rules = rules;
         this.clock = clock;
     }
@@ -52,7 +58,10 @@ public class ScheduleService {
         Barber barber = barber(barberId);
         barber.setWeeklyHours(cleanWeeklyHours(schedule.weeklyHours()));
         barber.setExceptions(cleanExceptions(schedule.exceptions()));
-        barbers.save(barber);
+        // Only the schedule is written, so a profile edit by the admin at the same time is kept
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(barberId)),
+                new Update().set("weeklyHours", barber.getWeeklyHours()).set("exceptions", barber.getExceptions()),
+                Barber.class);
         log.info("Updated schedule of {}", barber.getName());
         return new ScheduleDto(barber.getWeeklyHours(), barber.getExceptions());
     }

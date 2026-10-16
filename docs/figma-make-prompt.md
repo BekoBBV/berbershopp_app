@@ -1,5 +1,7 @@
 # Prompt for Figma Make: Fade Street redesign
 
+> **Kept as a record of how the design was made.** The API has grown since (staff area, error codes, stats). The current reference is [api.md](api.md).
+
 > Copy everything below the line into Figma Make. It describes what the design must contain so it plugs straight into our Spring Boot + MongoDB backend.
 > Edit anything in **[brackets]** first (your own content choices).
 

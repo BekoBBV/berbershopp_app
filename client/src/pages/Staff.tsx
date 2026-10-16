@@ -51,6 +51,7 @@ import {
   isSessionExpired,
 } from "../lib/api"
 import { formatMoney } from "../lib/data"
+import { errorText, useLoad } from "../lib/useLoad"
 import type {
   Accent,
   AdminBarber,
@@ -129,29 +130,19 @@ const formatTime = (iso: string) =>
 
 // ---- Loading data and running actions ----
 
-const errorText = (reason: unknown) =>
-  reason instanceof Error ? reason.message : "Something went wrong. Please try again."
-
 /** Loads `path` with the staff token; `reload()` fetches it again. */
-function useLoad<T>(path: string) {
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState("")
-  const [loading, setLoading] = useState(true)
-  const [version, setVersion] = useState(0)
+function useStaffLoad<T>(path: string) {
+  return useLoad<T>(path, token())
+}
+
+/** The current time, refreshed every minute (e.g. so Done buttons appear once an appointment starts). */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    // Ignore answers that arrive after the path changed again
-    let current = true
-    setLoading(true)
-    setError("")
-    api<T>(path, { token: token() })
-      .then((result) => current && setData(result))
-      .catch((reason) => current && setError(errorText(reason)))
-      .finally(() => current && setLoading(false))
-    return () => {
-      current = false
-    }
-  }, [path, version])
-  return { data, error, loading, reload: () => setVersion((v) => v + 1) }
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
 }
 
 /** Runs one button or form action at a time and keeps its error / success message. */
@@ -420,7 +411,7 @@ function DashboardShell({
 // ---- Bookings (shared by barbers and the admin) ----
 
 function useBookings(path: string, admin: boolean) {
-  const load = useLoad<StaffBooking[]>(path)
+  const load = useStaffLoad<StaffBooking[]>(path)
   const action = useAction()
   const update = (booking: StaffBooking, status: BookingStatus) => {
     if (
@@ -455,6 +446,7 @@ function BookingRows({
   busy: string
   empty?: string
 }) {
+  const now = useNow()
   if (!bookings.length)
     return (
       <div className="empty-state">
@@ -463,7 +455,6 @@ function BookingRows({
         <p>{empty}</p>
       </div>
     )
-  const now = Date.now()
   return (
     <div className="booking-table">
       {bookings.map((booking) => {
@@ -535,7 +526,7 @@ function BookingRows({
 
 export function BarberDashboard() {
   const data = useBookings("/staff/bookings", false)
-  const now = Date.now()
+  const now = useNow()
   const awaiting = data.bookings.filter((b) => b.awaitingStatus)
   // Still to come (including cancelled ones, so the barber sees what changed) or in progress
   const upcoming = data.bookings.filter(
@@ -769,12 +760,11 @@ function ScheduleEditor({
 
 type Schedule = { weeklyHours: WorkingHours[]; exceptions: DayException[] }
 export function StaffHours() {
-  const load = useLoad<Schedule>("/staff/schedule")
-  const [schedule, setSchedule] = useState<Schedule | null>(null)
+  const load = useStaffLoad<Schedule>("/staff/schedule")
+  // The barber's unsaved edits; until the first edit, the loaded schedule is shown
+  const [edited, setSchedule] = useState<Schedule | null>(null)
+  const schedule = edited ?? load.data
   const action = useAction()
-  useEffect(() => {
-    if (load.data) setSchedule(load.data)
-  }, [load.data])
   async function save() {
     if (!schedule) return
     await action.run(
@@ -823,7 +813,7 @@ export function StaffHours() {
 export function AdminOverview() {
   const thisWeek = mondayOf(shopToday())
   const [week, setWeek] = useState(thisWeek)
-  const { data: stats, error } = useLoad<AdminStats>(
+  const { data: stats, error } = useStaffLoad<AdminStats>(
     `/admin/stats?from=${week}&to=${addDays(week, 6)}`,
   )
   const label = week === thisWeek ? "This week" : `Week of ${formatDay(week)}`
@@ -918,7 +908,7 @@ export function AdminBookings() {
   if (from) query.set("from", from)
   if (to) query.set("to", to)
   const data = useBookings(`/admin/bookings?${query}`, true)
-  const barbers = useLoad<AdminBarber[]>("/admin/barbers")
+  const barbers = useStaffLoad<AdminBarber[]>("/admin/barbers")
   return (
     <div className="dashboard-content">
       <div className="dashboard-heading">
@@ -994,7 +984,7 @@ const emptyService: ServiceDraft = {
 }
 
 export function AdminServices() {
-  const { data: items, error, reload } = useLoad<AdminService[]>("/admin/services")
+  const { data: items, error, reload } = useStaffLoad<AdminService[]>("/admin/services")
   const [draft, setDraft] = useState(emptyService)
   const [editing, setEditing] = useState("")
   const action = useAction()
@@ -1179,7 +1169,7 @@ const toDraft = (item: AdminBarber): BarberDraft => ({
 })
 
 export function AdminBarbers() {
-  const { data: items, error, reload } = useLoad<AdminBarber[]>("/admin/barbers")
+  const { data: items, error, reload } = useStaffLoad<AdminBarber[]>("/admin/barbers")
   const [draft, setDraft] = useState(emptyBarber)
   const [editing, setEditing] = useState("")
   const [loginFor, setLoginFor] = useState<AdminBarber | null>(null)
@@ -1439,7 +1429,7 @@ export function AdminBarbers() {
 // ---- Admin: reviews and messages ----
 
 export function AdminReviews() {
-  const { data: items, error, reload } = useLoad<AdminReview[]>("/admin/reviews")
+  const { data: items, error, reload } = useStaffLoad<AdminReview[]>("/admin/reviews")
   const action = useAction()
   const change = (item: AdminReview, approved: boolean | null) => {
     if (approved === null && !window.confirm(`Delete the review by ${item.name}?`))
@@ -1524,7 +1514,7 @@ export function AdminReviews() {
 }
 
 export function AdminMessages() {
-  const { data: items, error, reload } = useLoad<Message[]>("/admin/messages")
+  const { data: items, error, reload } = useStaffLoad<Message[]>("/admin/messages")
   const action = useAction()
   const unread = (items || []).filter((item) => !item.read).length
   const run = (item: Message, remove: boolean) => {

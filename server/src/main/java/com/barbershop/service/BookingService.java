@@ -6,10 +6,16 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -41,10 +47,11 @@ public class BookingService {
     private final BookingMailer mailer;
     private final BookingRules rules;
     private final Clock clock;
+    private final MongoTemplate mongo;
 
     public BookingService(BookingRepository bookings, CatalogService catalog, BarberRepository barbers,
             AvailabilityService availability, BookingCodeGenerator codes, LookupAttemptLimiter limiter,
-            BookingMailer mailer, BookingRules rules, Clock clock) {
+            BookingMailer mailer, BookingRules rules, Clock clock, MongoTemplate mongo) {
         this.bookings = bookings;
         this.catalog = catalog;
         this.barbers = barbers;
@@ -54,6 +61,7 @@ public class BookingService {
         this.mailer = mailer;
         this.rules = rules;
         this.clock = clock;
+        this.mongo = mongo;
     }
 
     public BookingDto create(CreateBookingRequest request) {
@@ -128,9 +136,9 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CANCELLATION_CLOSED, "Online cancellation closes "
                     + rules.cancelCutoff().toHours() + " hours before the appointment. Please call the shop.");
         }
-        booking.setStatus(BookingStatus.CANCELLED);
-        booking.setCancelledAt(clock.instant());
-        Booking saved = bookings.save(booking);
+        Booking saved = changeStatus(booking.getId(), BookingStatus.BOOKED, BookingStatus.CANCELLED)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, ErrorCode.BOOKING_NOT_ACTIVE,
+                        "This booking was just changed. Please look it up again."));
         log.info("Cancelled {}", saved.getCode());
         BookingDto dto = toDto(saved, barbers.findById(saved.getBarberId()).orElse(null));
         if (saved.getEmail() != null) {
@@ -159,6 +167,21 @@ public class BookingService {
             throw new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND, "No booking found for this code and phone number");
         }
         return booking;
+    }
+
+    /**
+     * Sets a booking's status if it still has the {@code expected} one, and returns the updated
+     * booking (empty if it changed meanwhile). Only the status fields are written, so a change
+     * made at the same moment (e.g. the privacy job wiping customer details) is never undone.
+     */
+    public Optional<Booking> changeStatus(String bookingId, BookingStatus expected, BookingStatus newStatus) {
+        Update update = new Update().set("status", newStatus);
+        if (newStatus == BookingStatus.CANCELLED) {
+            update.set("cancelledAt", clock.instant());
+        }
+        return Optional.ofNullable(mongo.findAndModify(
+                Query.query(Criteria.where("_id").is(bookingId).and("status").is(expected)),
+                update, FindAndModifyOptions.options().returnNew(true), Booking.class));
     }
 
     /** The requested barber, or for "any barber" every free barber, least busy that day first. */

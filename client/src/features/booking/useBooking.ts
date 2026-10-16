@@ -1,0 +1,37 @@
+import { createContext, useContext } from "react"
+
+type DraftSlot = {
+  date: string
+  time: string
+  startsAt: string
+  freeBarbers: number
+}
+
+type DraftCustomer = {
+  name: string
+  email: string
+  phone: string
+  notes: string
+}
+
+export type BookingDraft = {
+  serviceId: string
+  barberId: string
+  slot: DraftSlot | null
+  customer: DraftCustomer
+}
+
+export type BookingContextValue = {
+  draft: BookingDraft
+  update: (patch: Partial<BookingDraft>) => void
+  reset: () => void
+}
+
+/** Shared by BookingProvider (BookingContext.tsx) and the booking pages. */
+export const BookingContext = createContext<BookingContextValue | null>(null)
+
+export function useBooking() {
+  const value = useContext(BookingContext)
+  if (!value) throw new Error("useBooking must be used inside BookingProvider")
+  return value
+}

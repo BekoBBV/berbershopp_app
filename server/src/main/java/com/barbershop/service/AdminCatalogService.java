@@ -9,6 +9,11 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -46,9 +51,11 @@ public class AdminCatalogService {
     private final ScheduleService schedules;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final MongoTemplate mongo;
 
     public AdminCatalogService(ServiceItemRepository services, BarberRepository barbers, BookingRepository bookings,
-            UserRepository users, ScheduleService schedules, PasswordEncoder passwordEncoder, Clock clock) {
+            UserRepository users, ScheduleService schedules, PasswordEncoder passwordEncoder, Clock clock,
+            MongoTemplate mongo) {
         this.services = services;
         this.barbers = barbers;
         this.bookings = bookings;
@@ -56,6 +63,7 @@ public class AdminCatalogService {
         this.schedules = schedules;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.mongo = mongo;
     }
 
     // ---- Services ----
@@ -84,8 +92,7 @@ public class AdminCatalogService {
     /** Hides the service from the booking page. Existing bookings keep it. */
     public void hideService(String id) {
         ServiceItem service = service(id);
-        service.setActive(false);
-        services.save(service);
+        setActive(service.getId(), false, ServiceItem.class);
         log.info("Hid service {}", service.getName());
     }
 
@@ -141,8 +148,7 @@ public class AdminCatalogService {
     public void deactivateBarber(String id) {
         Barber barber = barber(id);
         requireNoUpcomingBookings(barber);
-        barber.setActive(false);
-        barbers.save(barber);
+        setActive(barber.getId(), false, Barber.class);
         log.info("Deactivated barber {}", barber.getName());
     }
 
@@ -159,9 +165,19 @@ public class AdminCatalogService {
         login.setUsername(username);
         login.setPasswordHash(passwordEncoder.encode(request.password()));
         login.setActive(true);
-        users.save(login);
+        try {
+            users.save(login);
+        } catch (DuplicateKeyException e) {
+            // Someone took the username a moment ago (the unique index caught it)
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT, "The username " + username + " is already taken");
+        }
         log.info("Set login '{}' for barber {}", username, barberId);
         return username;
+    }
+
+    /** Writes only the active flag, so nothing else edited at the same moment is overwritten. */
+    private void setActive(String id, boolean active, Class<?> type) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(id)), new Update().set("active", active), type);
     }
 
     private void requireNoUpcomingBookings(Barber barber) {

@@ -20,7 +20,9 @@ import com.barbershop.model.Barber;
 import com.barbershop.model.Booking;
 import com.barbershop.model.BookingStatus;
 import com.barbershop.model.WorkingHours;
+import com.barbershop.service.AnonymizationJob;
 import com.barbershop.service.AvailabilityService;
+import com.barbershop.service.BookingService;
 import com.barbershop.support.ApiTest;
 
 /** A barber's own bookings and hours (/api/staff/**). */
@@ -28,6 +30,10 @@ class StaffApiTest extends ApiTest {
 
     @Autowired
     AvailabilityService availability;
+    @Autowired
+    BookingService bookingService;
+    @Autowired
+    AnonymizationJob anonymizationJob;
 
     private String nia;
     private List<WorkingHours> niaHours;
@@ -125,6 +131,30 @@ class StaffApiTest extends ApiTest {
 
         // Cancelled stays cancelled
         setStatus(nia, booking, "DONE").andExpect(status().isConflict());
+    }
+
+    @Test
+    void statusChangesNeverBringBackWipedCustomerDetails() throws Exception {
+        Booking booking = booking("Nia", TUESDAY, "10:00", BookingStatus.BOOKED);
+        clock.set(at(TUESDAY.plusDays(2), "12:00"));
+        nia = bearer("test-nia", BARBER_PASSWORD);
+        anonymizationJob.run(); // more than 24 h after the appointment
+
+        setStatus(nia, booking, "DONE").andExpect(status().isOk());
+        Booking saved = bookings.findById(booking.getId()).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(BookingStatus.DONE);
+        assertThat(saved.isAnonymized()).isTrue();
+        assertThat(saved.getCustomerName()).isNull();
+        assertThat(saved.getPhone()).isNull();
+    }
+
+    @Test
+    void statusOnlyChangesIfNobodyChangedItMeanwhile() {
+        Booking booking = booking("Nia", TUESDAY, "10:00", BookingStatus.BOOKED);
+        // Someone else cancelled it first: a change that expects BOOKED does nothing
+        assertThat(bookingService.changeStatus(booking.getId(), BookingStatus.BOOKED, BookingStatus.CANCELLED)).isPresent();
+        assertThat(bookingService.changeStatus(booking.getId(), BookingStatus.BOOKED, BookingStatus.CANCELLED)).isEmpty();
+        assertThat(bookings.findById(booking.getId()).orElseThrow().getCancelledAt()).isNotNull();
     }
 
     @Test

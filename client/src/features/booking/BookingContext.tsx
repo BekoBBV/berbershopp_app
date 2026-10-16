@@ -1,33 +1,15 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react"
-
-type DraftSlot = {
-  date: string
-  time: string
-  startsAt: string
-  freeBarbers: number
-}
-
-type DraftCustomer = {
-  name: string
-  email: string
-  phone: string
-  notes: string
-}
-
-export type BookingDraft = {
-  serviceId: string
-  barberId: string
-  slot: DraftSlot | null
-  customer: DraftCustomer
-}
+import {
+  BookingContext,
+  type BookingContextValue,
+  type BookingDraft,
+} from "./useBooking"
 
 const emptyDraft: BookingDraft = {
   serviceId: "",
@@ -35,14 +17,6 @@ const emptyDraft: BookingDraft = {
   slot: null,
   customer: { name: "", email: "", phone: "", notes: "" },
 }
-
-type BookingContextValue = {
-  draft: BookingDraft
-  update: (patch: Partial<BookingDraft>) => void
-  reset: () => void
-}
-
-const BookingContext = createContext<BookingContextValue | null>(null)
 
 export function BookingProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<BookingDraft>(() => {
@@ -82,10 +56,4 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   return (
     <BookingContext.Provider value={value}>{children}</BookingContext.Provider>
   )
-}
-
-export function useBooking() {
-  const value = useContext(BookingContext)
-  if (!value) throw new Error("useBooking must be used inside BookingProvider")
-  return value
 }

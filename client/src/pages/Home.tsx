@@ -23,6 +23,7 @@ import {
 } from "../components/ui"
 import { ApiError, api } from "../lib/api"
 import { formatMoney, shop } from "../lib/data"
+import { useLoad } from "../lib/useLoad"
 import type { Barber, Review, Service } from "../lib/types"
 
 const initials = (name: string) =>
@@ -109,15 +110,23 @@ function useFormSubmit(
 }
 
 export default function Home() {
-  const [services, setServices] = useState<Service[]>([])
-  const [barbers, setBarbers] = useState<Barber[]>([])
-  const [reviewData, setReviewData] = useState<{
+  const servicesLoad = useLoad<Service[]>("/services")
+  const barbersLoad = useLoad<Barber[]>("/barbers")
+  const reviewsLoad = useLoad<{
     averageRating: number
     count: number
     reviews: Review[]
-  } | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  }>("/reviews")
+  const services = servicesLoad.data || []
+  const barbers = barbersLoad.data || []
+  const reviewData = reviewsLoad.data
+  const loading = servicesLoad.loading || barbersLoad.loading || reviewsLoad.loading
+  const error = servicesLoad.error || barbersLoad.error || reviewsLoad.error
+  function retry() {
+    servicesLoad.reload()
+    barbersLoad.reload()
+    reviewsLoad.reload()
+  }
   const reviewForm = useFormSubmit("/reviews", (data) => ({
     name: data.get("name"),
     rating: Number(data.get("rating")),
@@ -128,31 +137,6 @@ export default function Home() {
     contact: data.get("contact"),
     text: data.get("text"),
   }))
-  async function load() {
-    setLoading(true)
-    setError("")
-    try {
-      const [serviceData, barberData, reviews] = await Promise.all([
-        api<Service[]>("/services"),
-        api<Barber[]>("/barbers"),
-        api<{ averageRating: number; count: number; reviews: Review[] }>(
-          "/reviews",
-        ),
-      ])
-      setServices(serviceData)
-      setBarbers(barberData)
-      setReviewData(reviews)
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Could not load the shop.",
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
-  useEffect(() => {
-    load()
-  }, [])
   useEffect(() => {
     const id = window.location.hash.slice(1)
     if (id)
@@ -229,7 +213,7 @@ export default function Home() {
           <div className="error-panel">
             <Heading level={3}>The signal dropped.</Heading>
             <p>{error}</p>
-            <Button onClick={load}>Try again</Button>
+            <Button onClick={retry}>Try again</Button>
           </div>
         </section>
       ) : null}

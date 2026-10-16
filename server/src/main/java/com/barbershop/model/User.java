@@ -14,7 +14,8 @@ public class User {
     private String username;
     private String passwordHash;
     private Role role;
-    /** The barber this login belongs to; null for the admin. */
+    /** The barber this login belongs to; null for the admin. Each barber has at most one login. */
+    @Indexed(unique = true, sparse = true)
     private String barberId;
     private boolean active = true;
 

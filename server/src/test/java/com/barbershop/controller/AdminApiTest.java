@@ -1,6 +1,7 @@
 package com.barbershop.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -199,6 +200,13 @@ class AdminApiTest extends ApiTest {
         login("test-kai", "kai-password").andExpect(status().isUnauthorized());
         login("test-kai", "new-password").andExpect(status().isOk());
         assertThat(users.findAll().stream().filter(u -> id.equals(u.getBarberId())).count()).isEqualTo(1);
+    }
+
+    @Test
+    void aBarberCanHaveOnlyOneLogin() {
+        createBarberLogin("test-sol", "Sol");
+        assertThatThrownBy(() -> createBarberLogin("test-sol-2", "Sol"))
+                .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
     }
 
     @Test

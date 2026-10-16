@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,7 @@ public abstract class ApiTest extends IntegrationTest {
 
     protected static final String ADMIN_PASSWORD = "test-admin-password";
     protected static final String BARBER_PASSWORD = "barber-password";
+    private static final AtomicInteger TEST_CODES = new AtomicInteger();
 
     @Autowired
     protected MockMvc mvc;
@@ -69,7 +71,7 @@ public abstract class ApiTest extends IntegrationTest {
     /** Saves a one-hour booking directly, skipping the booking rules (e.g. to create past bookings). */
     protected Booking booking(String barberFirstName, LocalDate date, String time, BookingStatus status) {
         Booking b = new Booking();
-        b.setCode("FS-" + Long.toString(System.nanoTime(), 36).toUpperCase().substring(0, 6));
+        b.setCode("FS-T%05d".formatted(TEST_CODES.incrementAndGet())); // unique in every test run
         b.setServiceId(service("Street Cut").getId());
         b.setServiceName("Street Cut");
         b.setPriceAtBooking(service("Street Cut").getPrice());

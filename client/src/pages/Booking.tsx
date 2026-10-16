@@ -28,9 +28,10 @@ import {
   Input,
   Textarea,
 } from "../components/ui"
-import { useBooking } from "../features/booking/BookingContext"
+import { useBooking } from "../features/booking/useBooking"
 import { ApiError, api } from "../lib/api"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
+import { useLoad } from "../lib/useLoad"
 import type {
   Availability,
   Barber,
@@ -315,28 +316,18 @@ export function TimeStep() {
   const { draft, update } = useBooking()
   const navigate = useNavigate()
   const catalog = useCatalog()
-  const [availability, setAvailability] = useState<Availability | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
-  const [reloadKey, setReloadKey] = useState(0)
-  useEffect(() => {
-    if (!draft.serviceId || !draft.barberId) return
-    // Ignore answers that arrive after the service/barber changed again
-    let current = true
-    setLoading(true)
-    setError("")
-    const barber = draft.barberId === "any" ? "" : `&barberId=${draft.barberId}`
-    api<Availability>(
-      `/availability?serviceId=${draft.serviceId}${barber}&days=7`,
-    )
-      .then((result) => current && setAvailability(result))
-      .catch((reason) => current && setError(reason.message))
-      .finally(() => current && setLoading(false))
-    return () => {
-      current = false
-    }
-  }, [draft.serviceId, draft.barberId, reloadKey])
-  const load = () => setReloadKey((key) => key + 1)
+  const barberParam =
+    draft.barberId === "any" ? "" : `&barberId=${draft.barberId}`
+  const {
+    data: availability,
+    loading,
+    error,
+    reload: load,
+  } = useLoad<Availability>(
+    draft.serviceId && draft.barberId
+      ? `/availability?serviceId=${draft.serviceId}${barberParam}&days=7`
+      : null,
+  )
   // Why a day has no times: nobody (or the chosen barber) works that weekday,
   // today's remaining times have passed, or every chair is taken.
   const emptyDayLabel = (date: string) => {
