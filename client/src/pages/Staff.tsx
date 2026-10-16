@@ -90,6 +90,10 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase()
 
+/** "1 booking", "2 bookings" */
+const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 ? "" : "s"}`
+
 // ---- Dates (always in shop time) ----
 
 /** Today's date in the shop, as YYYY-MM-DD. */
@@ -869,7 +873,7 @@ export function AdminOverview() {
             <div>
               <span>Revenue</span>
               <strong>{formatMoney(stats.revenue)}</strong>
-              <small>{stats.done} done bookings</small>
+              <small>{plural(stats.done, "done booking")}</small>
             </div>
             <div>
               <span>No-shows</span>
@@ -888,8 +892,8 @@ export function AdminOverview() {
                 <div>
                   <Heading level={3}>{row.name}</Heading>
                   <p>
-                    {row.bookings} bookings · {row.done} done · {row.noShows}{" "}
-                    no-shows
+                    {plural(row.bookings, "booking")} · {row.done} done ·{" "}
+                    {plural(row.noShows, "no-show")}
                   </p>
                 </div>
                 <strong>{formatMoney(row.revenue)}</strong>
@@ -1382,9 +1386,9 @@ export function AdminBarbers() {
                 <p>
                   {[
                     item.specialty,
-                    `${item.weeklyHours.length} working days`,
+                    plural(item.weeklyHours.length, "working day"),
                     item.exceptions.length
-                      ? `${item.exceptions.length} upcoming ${item.exceptions.length === 1 ? "exception" : "exceptions"}`
+                      ? plural(item.exceptions.length, "upcoming exception")
                       : "",
                     item.username ? `login: ${item.username}` : "no login yet",
                   ]

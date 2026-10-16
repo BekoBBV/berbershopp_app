@@ -87,7 +87,7 @@ Staff (`/api/staff/*`, JWT required)
 | 1 | ✅ **Figma design** (https://www.figma.com/design/16UqZVoo4Ju8Sp5sACBgen) — brand (name, logo, palette, type), design system, then pages | Day 1–2 | Figma file with components + all screens |
 | 2 | ✅ **Backend core** — documents + repositories, seed data, availability service, booking/cancel endpoints, unique slot index, Swagger | Day 2–3 | API tested in Swagger/Postman |
 | 3 | ✅ **Frontend public site** — layout, Home, Services, Barbers, Gallery, Booking flow, Manage booking, Contact | Day 3–5 | Customer side working end to end |
-| 4 | **Admin dashboard** — login, appointments, CRUD, reviews/messages, stats | Day 5–6 | Owner side working |
+| 4 | ✅ **Staff & admin area** — JWT login (barber / admin roles), own bookings + status, hours & days off, all bookings, services, barbers + logins, reviews/messages, weekly stats, demo logins | Day 5–6 | Owner side working |
 | 5 | **Extras & polish** — email confirmations, reviews, responsive pass, loading/error states, validation | Day 6 | Feature-complete |
 | 6 | **Testing, docs, deploy** — test key flows, README, screenshots, (optional) deploy, presentation notes | Day 7 | Submittable project |
 

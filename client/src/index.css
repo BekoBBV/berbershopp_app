@@ -370,3 +370,8 @@ p { color: #b9bbb5; line-height: 1.65; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Time inputs share the row evenly and never clip their text (12-hour "08:00 PM" is wider) */
+.hours-row > div input[type="time"], .exception-times input[type="time"] { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 10px; }
+.hours-row input[type="time"]::-webkit-calendar-picker-indicator, .exception-times input[type="time"]::-webkit-calendar-picker-indicator { margin-left: 2px; }
+@media (max-width: 900px) { .hours-row > div input[type="time"], .exception-times input[type="time"] { font-size: 14px; padding-inline: 8px; } }

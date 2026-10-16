@@ -12,7 +12,10 @@ Customers book online **without an account**; barbers and the owner manage every
 - Find, view and cancel a booking with **booking code + phone number** (until 2 hours before)
 - Leave a review (shown after approval) and send a message through the contact form
 
-**Staff** (Phase 4, in progress): per-barber login for their own appointments and hours; one admin login for everything (bookings, services, barbers, reviews, messages, stats).
+**Staff** (sign in at `/staff/login`)
+- **Barbers** see their own bookings with the customer's contact details, mark them *Done* / *No-show* once they have started (finished ones show *Awaiting status*), cancel at any time (the customer gets an email), and set their weekly hours and one-off days off
+- **Admin** sees every booking, weekly stats (bookings, no-shows, revenue from completed appointments, busiest barber), and manages services (hide / show), barbers (add, edit, deactivate — refused while they still have upcoming bookings), barber logins, reviews (approve / hide / delete) and contact messages
+- Logins last 12 hours; 5 wrong passwords for a username block it for 15 minutes
 
 **Rules the server enforces**
 - Every appointment is one 60-minute slot; every barber offers every service
@@ -49,6 +52,12 @@ spring.mongodb.uri=mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/barbershop?re
 # Password for the "admin" staff login (created on first start)
 app.admin.password=choose-a-strong-password
 
+# Secret that signs staff login tokens: any random text of 32+ characters
+app.jwt.secret=change-me-to-a-long-random-string-of-32-plus-characters
+
+# Optional demo logins for all six barbers (jax, melo, sol, nia, cruz, rook) with this password
+#app.demo.barber-password=choose-a-demo-password
+
 # Optional: booking emails via a free Mailtrap "Email Testing" inbox (emails are skipped without this)
 #spring.mail.host=sandbox.smtp.mailtrap.io
 #spring.mail.port=2525
@@ -73,7 +82,7 @@ npm run dev
 
 Open **http://localhost:5173**. The API runs on http://localhost:8080 (Vite forwards `/api` to it), with interactive docs at **http://localhost:8080/swagger-ui.html**.
 
-On the first start the server fills an empty database with the demo services, barbers, hours and reviews, and creates the `admin` login.
+On the first start the server fills an empty database with the demo services, barbers, hours and reviews, and creates the `admin` login (plus the demo barber logins if `app.demo.barber-password` is set). Staff sign in at **http://localhost:5173/staff/login**. In Swagger, sign in with `POST /api/auth/login` and paste the token under *Authorize* to try the staff endpoints.
 
 ## Tests
 
@@ -82,16 +91,16 @@ cd server
 ./mvnw test
 ```
 
-59 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and the privacy clean-up jobs. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+92 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 ## Project structure
 
 ```
 client/                 React app (pages, components, api.ts = the only place that calls the server)
 server/
-  config/               app setup, booking rules, demo data seeder, security, Mongo settings
-  controller/           REST endpoints (/api/...)
-  service/              booking logic: availability, bookings, emails, privacy jobs
+  config/               app setup, booking rules, demo data seeder, security + login tokens, Mongo settings
+  controller/           REST endpoints: public (/api/...), barber (/api/staff/...), admin (/api/admin/...)
+  service/              booking logic: availability, bookings, emails, privacy jobs, staff login, schedules, stats
   model/ repository/    MongoDB documents and data access
 docs/figma-make-prompt  the frontend/backend contract the design was built against
 PLAN.md                 working plan, phases and decisions log
