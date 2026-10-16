@@ -18,5 +18,14 @@ public enum ErrorCode {
     CANCELLATION_CLOSED,
     TOO_MANY_ATTEMPTS,
     /** Too many reviews or contact messages from one visitor this hour. */
-    TOO_MANY_SUBMISSIONS
+    TOO_MANY_SUBMISSIONS,
+    /** Wrong username or password. */
+    INVALID_LOGIN,
+    /** Missing, expired or invalid staff token. */
+    UNAUTHORIZED,
+    /** Signed in, but this needs another role (e.g. admin only). */
+    FORBIDDEN,
+    NOT_FOUND,
+    /** The request conflicts with the current data, e.g. deactivating a barber with upcoming bookings. */
+    CONFLICT
 }

@@ -37,6 +37,7 @@ import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.ReviewRepository;
 import com.barbershop.repository.ServiceItemRepository;
 import com.barbershop.repository.UserRepository;
+import com.barbershop.service.AuthService;
 
 /**
  * Fills a new database with the Fade Street demo data and makes sure the admin login exists.
@@ -135,7 +136,7 @@ public class DataSeeder implements ApplicationRunner {
             throw new IllegalStateException("No admin account exists yet. Set app.admin.password in "
                     + "src/main/resources/secrets.properties (see secrets.properties.example) and restart.");
         }
-        users.save(new User(adminUsername, passwordEncoder.encode(adminPassword), Role.ADMIN, null));
+        users.save(new User(AuthService.normalize(adminUsername), passwordEncoder.encode(adminPassword), Role.ADMIN, null));
         log.info("Created admin login '{}'", adminUsername);
     }
 

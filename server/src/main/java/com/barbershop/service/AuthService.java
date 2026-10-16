@@ -1,0 +1,98 @@
+package com.barbershop.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.stereotype.Service;
+
+import com.barbershop.config.JwtConfig;
+import com.barbershop.dto.AuthUserDto;
+import com.barbershop.dto.LoginResponse;
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
+import com.barbershop.model.User;
+import com.barbershop.repository.UserRepository;
+import com.barbershop.util.SlidingWindowCounter;
+
+/** Staff sign-in: checks the password and issues a token valid for app.auth.token-lifetime (12 h). */
+@Service
+public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    static final int MAX_FAILED_LOGINS = 5;
+    private static final Duration LOCK_WINDOW = Duration.ofMinutes(15);
+
+    private final UserRepository users;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtEncoder jwtEncoder;
+    private final Clock clock;
+    private final Duration tokenLifetime;
+    private final SlidingWindowCounter failedLogins;
+    /** Checked when the username does not exist, so a wrong username takes as long as a wrong password. */
+    private final String dummyHash;
+
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder, Clock clock,
+            @Value("${app.auth.token-lifetime}") Duration tokenLifetime) {
+        this.users = users;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtEncoder = jwtEncoder;
+        this.clock = clock;
+        this.tokenLifetime = tokenLifetime;
+        this.failedLogins = new SlidingWindowCounter(LOCK_WINDOW, clock);
+        this.dummyHash = passwordEncoder.encode("not-a-real-password");
+    }
+
+    public LoginResponse login(String username, String password) {
+        String key = normalize(username);
+        if (failedLogins.count(key) >= MAX_FAILED_LOGINS) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
+                    "Too many wrong passwords. Please wait 15 minutes and try again.");
+        }
+        User user = users.findByUsername(key).filter(User::isActive).orElse(null);
+        boolean passwordOk = passwordEncoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
+        if (user == null || !passwordOk) {
+            failedLogins.record(key);
+            log.info("Failed staff login for '{}'", key);
+            throw new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_LOGIN, "Wrong username or password.");
+        }
+
+        Instant now = clock.instant();
+        Instant expires = now.plus(tokenLifetime);
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer(JwtConfig.ISSUER)
+                .subject(user.getUsername())
+                .issuedAt(now)
+                .expiresAt(expires)
+                .claim("role", user.getRole().name());
+        if (user.getBarberId() != null) {
+            claims.claim("barberId", user.getBarberId());
+        }
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
+        log.info("Staff login: {} ({})", user.getUsername(), user.getRole());
+        return new LoginResponse(token, expires, new AuthUserDto(user.getUsername(), user.getRole(), user.getBarberId()));
+    }
+
+    /** Usernames are stored and compared in lower case. */
+    public static String normalize(String username) {
+        return username.trim().toLowerCase(Locale.ROOT);
+    }
+
+    @Scheduled(fixedRate = 15 * 60 * 1000)
+    public void purgeExpired() {
+        failedLogins.purgeExpired();
+    }
+}
