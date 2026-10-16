@@ -29,4 +29,7 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
 
     /** Upcoming bookings of one customer, used for the per-phone limit. */
     long countByPhoneAndStatusAndStartsAtAfter(String phone, BookingStatus status, Instant after);
+
+    /** Bookings of a barber with this status that have not ended yet. */
+    long countByBarberIdAndStatusAndEndsAtAfter(String barberId, BookingStatus status, Instant after);
 }

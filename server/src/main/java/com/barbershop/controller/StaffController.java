@@ -20,7 +20,9 @@ import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.dto.StatusUpdateRequest;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
+import com.barbershop.model.Barber;
 import com.barbershop.model.BookingStatus;
+import com.barbershop.repository.BarberRepository;
 import com.barbershop.security.StaffUser;
 import com.barbershop.service.ScheduleService;
 import com.barbershop.service.StaffBookingService;
@@ -39,10 +41,12 @@ public class StaffController {
 
     private final StaffBookingService staffBookings;
     private final ScheduleService schedules;
+    private final BarberRepository barbers;
 
-    public StaffController(StaffBookingService staffBookings, ScheduleService schedules) {
+    public StaffController(StaffBookingService staffBookings, ScheduleService schedules, BarberRepository barbers) {
         this.staffBookings = staffBookings;
         this.schedules = schedules;
+        this.barbers = barbers;
     }
 
     @GetMapping("/bookings")
@@ -74,12 +78,16 @@ public class StaffController {
         return schedules.update(barberId(jwt), schedule);
     }
 
-    /** The signed-in barber; the admin login is not a barber and has no own bookings or hours. */
-    private static String barberId(Jwt jwt) {
+    /** The signed-in, active barber; the admin login is not a barber and has no own bookings or hours. */
+    private String barberId(Jwt jwt) {
         String barberId = StaffUser.from(jwt).barberId();
         if (barberId == null) {
             throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN,
                     "This login is not linked to a barber. Use the admin pages instead.");
+        }
+        if (!barbers.findById(barberId).map(Barber::isActive).orElse(false)) {
+            // Deactivated after this token was issued
+            throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN, "This barber account is no longer active.");
         }
         return barberId;
     }

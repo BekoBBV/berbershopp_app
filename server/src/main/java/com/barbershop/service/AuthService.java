@@ -24,6 +24,7 @@ import com.barbershop.dto.LoginResponse;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
 import com.barbershop.model.User;
+import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.UserRepository;
 import com.barbershop.util.SlidingWindowCounter;
 
@@ -36,6 +37,7 @@ public class AuthService {
     private static final Duration LOCK_WINDOW = Duration.ofMinutes(15);
 
     private final UserRepository users;
+    private final BarberRepository barbers;
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
     private final Clock clock;
@@ -44,9 +46,10 @@ public class AuthService {
     /** Checked when the username does not exist, so a wrong username takes as long as a wrong password. */
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder, Clock clock,
+    public AuthService(UserRepository users, BarberRepository barbers, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder, Clock clock,
             @Value("${app.auth.token-lifetime}") Duration tokenLifetime) {
         this.users = users;
+        this.barbers = barbers;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
         this.clock = clock;
@@ -61,7 +64,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
                     "Too many wrong passwords. Please wait 15 minutes and try again.");
         }
-        User user = users.findByUsername(key).filter(User::isActive).orElse(null);
+        User user = users.findByUsername(key).filter(this::canSignIn).orElse(null);
         boolean passwordOk = passwordEncoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !passwordOk) {
             failedLogins.record(key);
@@ -84,6 +87,14 @@ public class AuthService {
         String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
         log.info("Staff login: {} ({})", user.getUsername(), user.getRole());
         return new LoginResponse(token, expires, new AuthUserDto(user.getUsername(), user.getRole(), user.getBarberId()));
+    }
+
+    /** Deactivated logins, and logins of deactivated barbers, cannot sign in. */
+    private boolean canSignIn(User user) {
+        if (!user.isActive()) {
+            return false;
+        }
+        return user.getBarberId() == null || barbers.findById(user.getBarberId()).map(b -> b.isActive()).orElse(false);
     }
 
     /** Usernames are stored and compared in lower case. */

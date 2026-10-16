@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.dto.BarberDto;
 import com.barbershop.dto.ServiceDto;
+import com.barbershop.service.AvailabilityService;
 import com.barbershop.service.CatalogService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,9 +22,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class CatalogController {
 
     private final CatalogService catalog;
+    private final AvailabilityService availability;
 
-    public CatalogController(CatalogService catalog) {
+    public CatalogController(CatalogService catalog, AvailabilityService availability) {
         this.catalog = catalog;
+        this.availability = availability;
     }
 
     @GetMapping("/services")
@@ -39,14 +42,14 @@ public class CatalogController {
     }
 
     @GetMapping("/barbers")
-    @Operation(summary = "List active barbers with their weekly hours")
+    @Operation(summary = "List active barbers with their weekly hours and upcoming days off")
     public List<BarberDto> listBarbers() {
-        return catalog.activeBarbers().stream().map(BarberDto::from).toList();
+        return catalog.activeBarbers().stream().map(b -> BarberDto.from(b, availability.today())).toList();
     }
 
     @GetMapping("/barbers/{id}")
     @Operation(summary = "Get one active barber")
     public BarberDto getBarber(@PathVariable String id) {
-        return BarberDto.from(catalog.activeBarber(id));
+        return BarberDto.from(catalog.activeBarber(id), availability.today());
     }
 }

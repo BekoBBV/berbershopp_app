@@ -118,7 +118,7 @@ public class ScheduleService {
     }
 
     /** Exceptions from today on, sorted by date. */
-    private List<DayException> upcoming(List<DayException> exceptions) {
+    public List<DayException> upcoming(List<DayException> exceptions) {
         LocalDate today = LocalDate.now(clock.withZone(rules.timezone()));
         return exceptions.stream()
                 .filter(e -> !e.date().isBefore(today))

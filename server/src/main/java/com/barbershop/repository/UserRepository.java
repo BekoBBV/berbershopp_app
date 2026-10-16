@@ -11,5 +11,8 @@ public interface UserRepository extends MongoRepository<User, String> {
 
     Optional<User> findByUsername(String username);
 
+    /** The login of a barber (each barber has at most one). */
+    Optional<User> findByBarberId(String barberId);
+
     boolean existsByRole(Role role);
 }
