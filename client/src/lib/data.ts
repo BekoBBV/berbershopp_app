@@ -9,7 +9,8 @@ export const formatMoney = (amount: number) =>
   new Intl.NumberFormat("bg-BG", {
     style: "currency",
     currency: "EUR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount)
 
 export const formatAppointment = (iso: string) =>

@@ -57,10 +57,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
-    sessionStorage.setItem(
-      "fade-street-booking",
-      JSON.stringify({ ...draft, customer: emptyDraft.customer }),
-    )
+    try {
+      sessionStorage.setItem(
+        "fade-street-booking",
+        JSON.stringify({ ...draft, customer: emptyDraft.customer }),
+      )
+    } catch {
+      // Storage blocked (e.g. some private modes): the draft just won't survive a refresh
+    }
   }, [draft])
 
   // Stable functions, so pages can list them as effect dependencies without re-running effects

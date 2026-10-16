@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import {
   ArrowLeft,
   ArrowRight,
@@ -200,9 +200,8 @@ export function ServiceStep() {
           {catalog.services.map((service) => (
             <BareButton
               className="choice-button"
-              onClick={() =>
-                update({ serviceId: service.id, barberId: "", slot: null })
-              }
+              // Keeps the barber: every barber offers every service, and "Book with …" pre-selects one
+              onClick={() => update({ serviceId: service.id, slot: null })}
               key={service.id}
             >
               <MiniDisc
@@ -319,19 +318,25 @@ export function TimeStep() {
   const [availability, setAvailability] = useState<Availability | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const load = () => {
+  const [reloadKey, setReloadKey] = useState(0)
+  useEffect(() => {
     if (!draft.serviceId || !draft.barberId) return
+    // Ignore answers that arrive after the service/barber changed again
+    let current = true
     setLoading(true)
     setError("")
     const barber = draft.barberId === "any" ? "" : `&barberId=${draft.barberId}`
     api<Availability>(
       `/availability?serviceId=${draft.serviceId}${barber}&days=7`,
     )
-      .then(setAvailability)
-      .catch((reason) => setError(reason.message))
-      .finally(() => setLoading(false))
-  }
-  useEffect(load, [draft.serviceId, draft.barberId])
+      .then((result) => current && setAvailability(result))
+      .catch((reason) => current && setError(reason.message))
+      .finally(() => current && setLoading(false))
+    return () => {
+      current = false
+    }
+  }, [draft.serviceId, draft.barberId, reloadKey])
+  const load = () => setReloadKey((key) => key + 1)
   // Why a day has no times: nobody (or the chosen barber) works that weekday,
   // today's remaining times have passed, or every chair is taken.
   const emptyDayLabel = (date: string) => {
@@ -432,12 +437,16 @@ export function DetailsStep() {
   const [error, setError] = useState("")
   const [errorCode, setErrorCode] = useState<ErrorCode | undefined>()
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  // Blocks a double click from sending the booking twice before the button re-renders as disabled
+  const submitting = useRef(false)
   if (!draft.serviceId || !draft.barberId || !draft.slot)
     return <Navigate to="/book/time" replace />
   if (catalog.loading || catalog.error)
     return <CatalogState loading={catalog.loading} error={catalog.error} />
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     setLoading(true)
     setError("")
     setErrorCode(undefined)
@@ -456,10 +465,15 @@ export function DetailsStep() {
           notes: draft.customer.notes || null,
         }),
       })
-      sessionStorage.setItem(
-        "fade-street-last-confirmation",
-        JSON.stringify(result),
-      )
+      try {
+        // Lets the confirmation survive a page refresh; optional if storage is blocked
+        sessionStorage.setItem(
+          "fade-street-last-confirmation",
+          JSON.stringify(result),
+        )
+      } catch {
+        // Storage unavailable: the confirmation still arrives via navigation state
+      }
       navigate("/booking/confirmed", { state: result })
     } catch (reason) {
       if (reason instanceof ApiError) {
@@ -468,6 +482,7 @@ export function DetailsStep() {
       }
       setError(reason instanceof Error ? reason.message : "Booking failed.")
     } finally {
+      submitting.current = false
       setLoading(false)
     }
   }

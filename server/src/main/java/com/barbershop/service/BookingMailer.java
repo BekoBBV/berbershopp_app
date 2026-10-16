@@ -1,5 +1,7 @@
 package com.barbershop.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -62,7 +64,7 @@ public class BookingMailer {
 
                 %s · %s
                 """.formatted(booking.customerName(), booking.code(), DATE.format(booking.date()), booking.time(),
-                booking.serviceName(), booking.barberName(), booking.price().stripTrailingZeros().toPlainString(),
+                booking.serviceName(), booking.barberName(), euros(booking.price()),
                 shop.address(), rules.cancelCutoff().toHours(), shop.websiteUrl(), shop.name(), shop.phone()));
     }
 
@@ -78,6 +80,12 @@ public class BookingMailer {
                 %s · %s
                 """.formatted(booking.customerName(), booking.code(), DATE.format(booking.date()), booking.time(),
                 shop.websiteUrl(), shop.name(), shop.phone()));
+    }
+
+    /** 34 → "34", 28.5 → "28.50" */
+    static String euros(BigDecimal amount) {
+        BigDecimal plain = amount.stripTrailingZeros();
+        return plain.scale() <= 0 ? plain.toPlainString() : amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     private void send(String to, String subject, String text) {

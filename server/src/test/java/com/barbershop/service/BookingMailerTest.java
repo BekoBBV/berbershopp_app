@@ -51,6 +51,12 @@ class BookingMailerTest extends IntegrationTest {
         verify(mailSender, after(500).never()).send(any(SimpleMailMessage.class));
     }
 
+    @Test
+    void pricesKeepCentsOnlyWhenNeeded() {
+        assertThat(BookingMailer.euros(new java.math.BigDecimal("34.00"))).isEqualTo("34");
+        assertThat(BookingMailer.euros(new java.math.BigDecimal("28.5"))).isEqualTo("28.50");
+    }
+
     private BookingDto book(String email) {
         return bookingService.create(new CreateBookingRequest(service("Skin Fade").getId(), barber("Nia").getId(),
                 TUESDAY, LocalTime.of(10, 0), "Ivan", "0888123456", email, null));

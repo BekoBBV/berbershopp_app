@@ -21,7 +21,7 @@ import {
   Input,
   Textarea,
 } from "../components/ui"
-import { api } from "../lib/api"
+import { ApiError, api } from "../lib/api"
 import { formatMoney, shop } from "../lib/data"
 import type { Barber, Review, Service } from "../lib/types"
 
@@ -75,6 +75,39 @@ const dayLabel: Record<typeof dayOrder[number], string> = {
   SUNDAY: "Sun",
 }
 
+/** Submits a simple form to the API, tracking sending/sent state and showing server errors. */
+function useFormSubmit(
+  path: string,
+  toBody: (data: FormData) => Record<string, unknown>,
+) {
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState("")
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (sending) return
+    setSending(true)
+    setError("")
+    setFieldErrors({})
+    try {
+      await api(path, {
+        method: "POST",
+        body: JSON.stringify(toBody(new FormData(event.currentTarget))),
+      })
+      setSent(true)
+    } catch (reason) {
+      if (reason instanceof ApiError) setFieldErrors(reason.errors || {})
+      setError(
+        reason instanceof Error ? reason.message : "Could not send. Try again.",
+      )
+    } finally {
+      setSending(false)
+    }
+  }
+  return { submit, sending, sent, error, fieldErrors }
+}
+
 export default function Home() {
   const [services, setServices] = useState<Service[]>([])
   const [barbers, setBarbers] = useState<Barber[]>([])
@@ -85,8 +118,16 @@ export default function Home() {
   } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [reviewSent, setReviewSent] = useState(false)
-  const [messageSent, setMessageSent] = useState(false)
+  const reviewForm = useFormSubmit("/reviews", (data) => ({
+    name: data.get("name"),
+    rating: Number(data.get("rating")),
+    text: data.get("text"),
+  }))
+  const messageForm = useFormSubmit("/messages", (data) => ({
+    name: data.get("name"),
+    contact: data.get("contact"),
+    text: data.get("text"),
+  }))
   async function load() {
     setLoading(true)
     setError("")
@@ -121,32 +162,6 @@ export default function Home() {
         60,
       )
   }, [])
-  async function sendReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    await api("/reviews", {
-      method: "POST",
-      body: JSON.stringify({
-        name: data.get("name"),
-        rating: Number(data.get("rating")),
-        text: data.get("text"),
-      }),
-    })
-    setReviewSent(true)
-  }
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    await api("/messages", {
-      method: "POST",
-      body: JSON.stringify({
-        name: data.get("name"),
-        contact: data.get("contact"),
-        text: data.get("text"),
-      }),
-    })
-    setMessageSent(true)
-  }
   return (
     <main>
       <section className="hero">
@@ -350,8 +365,8 @@ export default function Home() {
                   ))}
                 </div>
               </div>
-              <form className="details-form" onSubmit={sendReview}>
-                {reviewSent ? (
+              <form className="details-form" onSubmit={reviewForm.submit}>
+                {reviewForm.sent ? (
                   <div className="success-panel">
                     <Heading level={3}>Thanks!</Heading>
                     <p>Your review will appear after approval.</p>
@@ -359,7 +374,13 @@ export default function Home() {
                 ) : (
                   <>
                     <Heading level={3}>Leave a review</Heading>
-                    <Input name="name" label="Name" required />
+                    <Input
+                      name="name"
+                      label="Name"
+                      required
+                      maxLength={60}
+                      error={reviewForm.fieldErrors.name}
+                    />
                     <Input
                       name="rating"
                       label="Stars (1–5)"
@@ -367,14 +388,21 @@ export default function Home() {
                       min="1"
                       max="5"
                       required
+                      error={reviewForm.fieldErrors.rating}
                     />
                     <Textarea
                       name="text"
                       label="Your review"
                       rows={4}
                       required
+                      maxLength={500}
                     />
-                    <Button type="submit">Send review</Button>
+                    {reviewForm.error ? (
+                      <p className="form-error">{reviewForm.error}</p>
+                    ) : null}
+                    <Button type="submit" loading={reviewForm.sending}>
+                      Send review
+                    </Button>
                   </>
                 )}
               </form>
@@ -452,17 +480,40 @@ export default function Home() {
                   Questions about the shop or your next cut? Send a message.
                 </p>
               </div>
-              <form className="details-form" onSubmit={sendMessage}>
-                {messageSent ? (
+              <form className="details-form" onSubmit={messageForm.submit}>
+                {messageForm.sent ? (
                   <div className="success-panel">
                     <Heading level={3}>Message sent</Heading>
                   </div>
                 ) : (
                   <>
-                    <Input name="name" label="Name" required />
-                    <Input name="contact" label="Email or phone" required />
-                    <Textarea name="text" label="Message" rows={5} required />
-                    <Button type="submit">Send message</Button>
+                    <Input
+                      name="name"
+                      label="Name"
+                      required
+                      maxLength={60}
+                      error={messageForm.fieldErrors.name}
+                    />
+                    <Input
+                      name="contact"
+                      label="Email or phone"
+                      required
+                      maxLength={120}
+                      error={messageForm.fieldErrors.contact}
+                    />
+                    <Textarea
+                      name="text"
+                      label="Message"
+                      rows={5}
+                      required
+                      maxLength={1000}
+                    />
+                    {messageForm.error ? (
+                      <p className="form-error">{messageForm.error}</p>
+                    ) : null}
+                    <Button type="submit" loading={messageForm.sending}>
+                      Send message
+                    </Button>
                   </>
                 )}
               </form>
