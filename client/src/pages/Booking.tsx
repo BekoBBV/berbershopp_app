@@ -400,9 +400,6 @@ export function TimeStep() {
                       key={slot.startsAt}
                     >
                       <Clock3 /> {slot.time}
-                      {draft.barberId === "any" ? (
-                        <small>{slot.freeBarbers} chairs</small>
-                      ) : null}
                     </BareButton>
                   ))}
                 </div>

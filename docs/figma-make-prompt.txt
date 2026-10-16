@@ -30,7 +30,7 @@ Update the Fade Street barbershop website. **Do not redesign anything.** Keep ev
 1. **Home**: hero, services ("The cut list"), barbers ("Meet the crew", each with "Book with …"), how-it-works steps, **reviews section** (average rating, count, latest approved reviews, and a "Leave a review" form with name, 1–5 stars and text; after sending show "Thanks! Your review will appear after approval."), **[gallery section: grid of 6–9 photos]**, visit section with shop hours, **contact form** (name, email-or-phone, message; success state "Message sent"), footer with "Staff login" and "Manage booking" links.
 2. **Booking, step 1, Service**: choose one service.
 3. **Booking, step 2, Barber**: "First available" plus all active barbers (every barber offers every service).
-4. **Booking, step 3, Time**: shows **7 days at once** (loaded in one call), one button per [60]-minute slot, times grouped per day, days with no times show "Fully booked". For "First available" you can show how many chairs are free per time.
+4. **Booking, step 3, Time**: shows **7 days at once** (loaded in one call), one button per [60]-minute slot, times grouped per day, days with no times show "Fully booked".
 5. **Booking, step 4, Details**: full name (required), phone (required), email (**optional**, for confirmation), notes (optional, max 300 chars, "Anything your barber should know?"), a checkbox "I understand I can cancel online up to **2 hours** before; payment is at the shop". Show field errors returned by the API under each field.
    - If booking fails with **409** (time just taken), show the message and a button back to step 3.
    - If it fails with 409 "already has 2 upcoming bookings", show that message with a link to Manage booking.
