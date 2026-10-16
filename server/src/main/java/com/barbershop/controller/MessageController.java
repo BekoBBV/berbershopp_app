@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.barbershop.dto.CreateMessageRequest;
 import com.barbershop.model.Message;
 import com.barbershop.repository.MessageRepository;
+import com.barbershop.service.SubmissionLimiter;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -23,17 +25,20 @@ import jakarta.validation.Valid;
 public class MessageController {
 
     private final MessageRepository messages;
+    private final SubmissionLimiter limiter;
     private final Clock clock;
 
-    public MessageController(MessageRepository messages, Clock clock) {
+    public MessageController(MessageRepository messages, SubmissionLimiter limiter, Clock clock) {
         this.messages = messages;
+        this.limiter = limiter;
         this.clock = clock;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Send a message to the shop")
-    public void create(@Valid @RequestBody CreateMessageRequest request) {
+    public void create(@Valid @RequestBody CreateMessageRequest request, HttpServletRequest http) {
+        limiter.checkMessage(http.getRemoteAddr());
         Message message = new Message();
         message.setName(request.name().trim());
         message.setContact(request.contact().trim());

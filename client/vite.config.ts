@@ -6,9 +6,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Forward API calls to Spring Boot during development
+    // Forward API calls to Spring Boot during development; xfwd passes the visitor's
+    // real IP (X-Forwarded-For) so the server's rate limits can tell visitors apart
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': { target: 'http://localhost:8080', xfwd: true },
     },
   },
 })

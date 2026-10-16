@@ -19,6 +19,7 @@ Customers book online **without an account**; barbers and the owner manage every
 - Bookable from 1 hour ahead up to 30 days ahead, within each barber's working hours
 - No double booking — guaranteed by a unique database index, even for simultaneous clicks
 - Max 2 upcoming bookings per phone number; 5 wrong code/phone attempts → 15-minute block
+- Spam protection: max 3 reviews and 5 contact messages per visitor per hour
 - Privacy: customer name, phone, email and notes are wiped 24 h after the appointment; contact messages are deleted after 90 days
 
 ## Tech stack

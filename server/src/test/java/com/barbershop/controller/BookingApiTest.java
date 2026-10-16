@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.barbershop.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
@@ -108,6 +109,36 @@ class BookingApiTest extends IntegrationTest {
         mvc.perform(post("/api/messages").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Test\",\"contact\":\"0888 123 456\",\"text\":\"Do you do kids' cuts?\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void reviewsAndMessagesAreLimitedPerVisitor() throws Exception {
+        String review = "{\"name\":\"Spam\",\"rating\":5,\"text\":\"Great\"}";
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/reviews").with(fromIp("10.0.0.7")).contentType(MediaType.APPLICATION_JSON).content(review))
+                    .andExpect(status().isCreated());
+        }
+        mvc.perform(post("/api/reviews").with(fromIp("10.0.0.7")).contentType(MediaType.APPLICATION_JSON).content(review))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_SUBMISSIONS"));
+        // Another visitor is not affected
+        mvc.perform(post("/api/reviews").with(fromIp("10.0.0.8")).contentType(MediaType.APPLICATION_JSON).content(review))
+                .andExpect(status().isCreated());
+
+        String message = "{\"name\":\"Spam\",\"contact\":\"x\",\"text\":\"Hi\"}";
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/messages").with(fromIp("10.0.0.9")).contentType(MediaType.APPLICATION_JSON).content(message))
+                    .andExpect(status().isCreated());
+        }
+        mvc.perform(post("/api/messages").with(fromIp("10.0.0.9")).contentType(MediaType.APPLICATION_JSON).content(message))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    private static RequestPostProcessor fromIp(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
     }
 
     @Test

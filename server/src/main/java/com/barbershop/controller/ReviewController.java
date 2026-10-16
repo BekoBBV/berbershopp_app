@@ -16,9 +16,11 @@ import com.barbershop.dto.ReviewDto;
 import com.barbershop.dto.ReviewSummaryDto;
 import com.barbershop.model.Review;
 import com.barbershop.repository.ReviewRepository;
+import com.barbershop.service.SubmissionLimiter;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -27,10 +29,12 @@ import jakarta.validation.Valid;
 public class ReviewController {
 
     private final ReviewRepository reviews;
+    private final SubmissionLimiter limiter;
     private final Clock clock;
 
-    public ReviewController(ReviewRepository reviews, Clock clock) {
+    public ReviewController(ReviewRepository reviews, SubmissionLimiter limiter, Clock clock) {
         this.reviews = reviews;
+        this.limiter = limiter;
         this.clock = clock;
     }
 
@@ -46,7 +50,8 @@ public class ReviewController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Leave a review", description = "It stays hidden until the admin approves it.")
-    public void create(@Valid @RequestBody CreateReviewRequest request) {
+    public void create(@Valid @RequestBody CreateReviewRequest request, HttpServletRequest http) {
+        limiter.checkReview(http.getRemoteAddr());
         reviews.save(new Review(request.name().trim(), request.rating(), request.text().trim(), false, clock.instant()));
     }
 }

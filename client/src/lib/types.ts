@@ -100,6 +100,7 @@ export type ErrorCode =
   | "BOOKING_NOT_ACTIVE"
   | "CANCELLATION_CLOSED"
   | "TOO_MANY_ATTEMPTS"
+  | "TOO_MANY_SUBMISSIONS"
 export type ApiErrorBody = {
   status: number
   title: string

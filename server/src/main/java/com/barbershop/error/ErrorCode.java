@@ -16,5 +16,7 @@ public enum ErrorCode {
     BOOKING_NOT_FOUND,
     BOOKING_NOT_ACTIVE,
     CANCELLATION_CLOSED,
-    TOO_MANY_ATTEMPTS
+    TOO_MANY_ATTEMPTS,
+    /** Too many reviews or contact messages from one visitor this hour. */
+    TOO_MANY_SUBMISSIONS
 }
