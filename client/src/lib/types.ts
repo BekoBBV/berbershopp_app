@@ -26,6 +26,8 @@ export type Barber = {
   photoUrl: string | null
   accent: Accent
   weeklyHours: WorkingHours[]
+  /** Upcoming one-off days off or custom hours */
+  exceptions: DayException[]
 }
 export type Review = {
   id: string
@@ -101,6 +103,11 @@ export type ErrorCode =
   | "CANCELLATION_CLOSED"
   | "TOO_MANY_ATTEMPTS"
   | "TOO_MANY_SUBMISSIONS"
+  | "INVALID_LOGIN"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
 export type ApiErrorBody = {
   status: number
   title: string
@@ -113,8 +120,10 @@ export type AuthUser = {
   role: "ADMIN" | "BARBER"
   barberId: string | null
 }
-export type LoginResponse = { token: string; user: AuthUser }
+export type LoginResponse = { token: string; expiresAt: string; user: AuthUser }
 export type AdminStats = {
+  from: string
+  to: string
   bookings: number
   done: number
   noShows: number
@@ -130,5 +139,11 @@ export type AdminStats = {
     revenue: number
   }[]
 }
-export type AdminBarber = Barber & { exceptions: DayException[] }
+export type AdminBarber = Barber & {
+  sortOrder: number
+  active: boolean
+  /** Login username, null if the barber has no login yet */
+  username: string | null
+}
+export type AdminService = Service & { sortOrder: number; active: boolean }
 export type AdminReview = Review & { approved: boolean }

@@ -61,11 +61,13 @@ public class DataSeeder implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final String adminUsername;
     private final String adminPassword;
+    private final String demoBarberPassword;
 
     public DataSeeder(ServiceItemRepository services, BarberRepository barbers, ReviewRepository reviews,
             UserRepository users, MongoTemplate mongo, PasswordEncoder passwordEncoder,
             @Value("${app.admin.username}") String adminUsername,
-            @Value("${app.admin.password:}") String adminPassword) {
+            @Value("${app.admin.password:}") String adminPassword,
+            @Value("${app.demo.barber-password:}") String demoBarberPassword) {
         this.services = services;
         this.barbers = barbers;
         this.reviews = reviews;
@@ -74,12 +76,14 @@ public class DataSeeder implements ApplicationRunner {
         this.passwordEncoder = passwordEncoder;
         this.adminUsername = adminUsername;
         this.adminPassword = adminPassword;
+        this.demoBarberPassword = demoBarberPassword;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         seedDemoDataOnce();
         ensureAdmin();
+        ensureDemoBarberLogins();
     }
 
     private void seedDemoDataOnce() {
@@ -138,6 +142,29 @@ public class DataSeeder implements ApplicationRunner {
         }
         users.save(new User(AuthService.normalize(adminUsername), passwordEncoder.encode(adminPassword), Role.ADMIN, null));
         log.info("Created admin login '{}'", adminUsername);
+    }
+
+    /**
+     * For the demo: gives every barber without a login one, named after their first name
+     * (jax, melo, ...), all with app.demo.barber-password. Skipped when that is not set.
+     * Logins that already exist (e.g. reset by the admin) are left alone.
+     */
+    private void ensureDemoBarberLogins() {
+        if (demoBarberPassword.isBlank()) {
+            return;
+        }
+        if (demoBarberPassword.length() < 8) {
+            log.warn("app.demo.barber-password is shorter than 8 characters; no demo barber logins created");
+            return;
+        }
+        for (Barber barber : barbers.findAll()) {
+            String username = AuthService.normalize(barber.getName().split(" ")[0]);
+            if (users.findByBarberId(barber.getId()).isPresent() || users.findByUsername(username).isPresent()) {
+                continue;
+            }
+            users.save(new User(username, passwordEncoder.encode(demoBarberPassword), Role.BARBER, barber.getId()));
+            log.info("Created demo login '{}' for {}", username, barber.getName());
+        }
     }
 
     /** Shop opening hours: Monday closed, Tue–Fri 10–20, Saturday 9–19, Sunday 10–17. */

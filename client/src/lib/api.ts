@@ -41,6 +41,13 @@ export const clearSession = () => {
   }
 }
 
+/** Fired when the staff token is missing or expired, so the dashboard can send the user to sign in. */
+export const SESSION_EXPIRED_EVENT = "fade-street-session-expired"
+
+/** True if the stored token has passed its expiry time. */
+export const isSessionExpired = (session: LoginResponse) =>
+  !session.expiresAt || new Date(session.expiresAt).getTime() <= Date.now()
+
 const saveSession = (session: LoginResponse) => {
   try {
     localStorage.setItem(sessionKey, JSON.stringify(session))
@@ -77,7 +84,10 @@ export async function api<T>(
   const body = text ? safeJson(text) : undefined
 
   if (!response.ok) {
-    if (response.status === 401) clearSession()
+    if (response.status === 401 && token) {
+      clearSession()
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    }
     const problem = body as Partial<ApiErrorBody> | undefined
     throw new ApiError({
       status: response.status,

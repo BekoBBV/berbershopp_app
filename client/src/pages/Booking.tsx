@@ -341,9 +341,12 @@ export function TimeStep() {
   // today's remaining times have passed, or every chair is taken.
   const emptyDayLabel = (date: string) => {
     const weekday = weekdays[new Date(`${date}T12:00:00Z`).getUTCDay()]
-    const working = catalog.barbers.filter((barber) =>
-      barber.weeklyHours.some((hours) => hours.day === weekday),
-    )
+    // A date exception (day off or special hours) wins over the weekly hours
+    const working = catalog.barbers.filter((barber) => {
+      const exception = barber.exceptions?.find((item) => item.date === date)
+      if (exception) return !exception.closed
+      return barber.weeklyHours.some((hours) => hours.day === weekday)
+    })
     if (!working.length) return "Closed"
     if (
       draft.barberId !== "any" &&

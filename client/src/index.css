@@ -264,7 +264,7 @@ p { color: #b9bbb5; line-height: 1.65; }
 .receipt span { display: grid; gap: 3px; font-size: 13px; }.receipt small { color: var(--muted); text-transform: uppercase; letter-spacing: .1em; font-size: 9px; }
 .notice { border: 1px solid #866f31; background: rgba(247,216,62,.08); padding: 12px; color: #d7c98b !important; font-size: 12px; }
 .status { display: inline-flex; padding: 5px 8px; border: 1px solid var(--line); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
-.status-confirmed,.status-booked { border-color: rgba(85,216,117,.5); color: var(--green); }.status-completed,.status-done { color: var(--cyan); }.status-cancelled_by_customer,.status-cancelled_by_barber,.status-cancelled,.status-no_show { color: var(--red); }
+.status-confirmed,.status-booked { border-color: rgba(85,216,117,.5); color: var(--green); }.status-completed,.status-done { color: var(--cyan); }.status-awaiting { border-color: rgba(247,216,62,.5); color: var(--yellow, #f7d83e); }.status-cancelled_by_customer,.status-cancelled_by_barber,.status-cancelled,.status-no_show { color: var(--red); }
 .confirm-box { margin: 24px 0; padding: 20px; border: 1px solid rgba(255,77,80,.5); background: rgba(255,77,80,.07); }.confirm-box h3 { margin: 0; font-size: 26px; }.confirm-box > div { display: flex; justify-content: center; gap: 8px; }
 .error-code { font: 700 80px "Oswald"; color: var(--purple); }
 .confirmation-card { width: min(720px, 100%); overflow: hidden; }

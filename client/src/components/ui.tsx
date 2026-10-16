@@ -40,9 +40,9 @@ export function Button({
 }) {
   return (
     <button
+      {...props}
       className={`button button-${variant} ${className}`}
       disabled={loading || props.disabled}
-      {...props}
     >
       {loading ? (
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
