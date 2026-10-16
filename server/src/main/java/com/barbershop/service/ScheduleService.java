@@ -1,0 +1,137 @@
+package com.barbershop.service;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+import com.barbershop.config.BookingRules;
+import com.barbershop.dto.ScheduleDto;
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
+import com.barbershop.model.Barber;
+import com.barbershop.model.DayException;
+import com.barbershop.model.WorkingHours;
+import com.barbershop.repository.BarberRepository;
+
+/**
+ * A barber's working hours and date exceptions. Changing them never touches bookings
+ * that already exist; it only changes which times can be booked from now on.
+ */
+@Service
+public class ScheduleService {
+
+    private static final Logger log = LoggerFactory.getLogger(ScheduleService.class);
+    private static final int MAX_NOTE_LENGTH = 100;
+
+    private final BarberRepository barbers;
+    private final BookingRules rules;
+    private final Clock clock;
+
+    public ScheduleService(BarberRepository barbers, BookingRules rules, Clock clock) {
+        this.barbers = barbers;
+        this.rules = rules;
+        this.clock = clock;
+    }
+
+    public ScheduleDto get(String barberId) {
+        Barber barber = barber(barberId);
+        return new ScheduleDto(barber.getWeeklyHours(), upcoming(barber.getExceptions()));
+    }
+
+    public ScheduleDto update(String barberId, ScheduleDto schedule) {
+        Barber barber = barber(barberId);
+        barber.setWeeklyHours(cleanWeeklyHours(schedule.weeklyHours()));
+        barber.setExceptions(cleanExceptions(schedule.exceptions()));
+        barbers.save(barber);
+        log.info("Updated schedule of {}", barber.getName());
+        return new ScheduleDto(barber.getWeeklyHours(), barber.getExceptions());
+    }
+
+    private Barber barber(String barberId) {
+        return barbers.findById(barberId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BARBER_NOT_FOUND, "Barber not found"));
+    }
+
+    /** Checks weekly hours: one entry per working day, start before end. Sorted Monday to Sunday. */
+    public static List<WorkingHours> cleanWeeklyHours(List<WorkingHours> hours) {
+        if (hours == null) {
+            return new ArrayList<>();
+        }
+        Set<DayOfWeek> seen = new HashSet<>();
+        for (WorkingHours h : hours) {
+            if (h == null || h.day() == null || h.start() == null || h.end() == null) {
+                throw invalid("Each working day needs a day, a start and an end time");
+            }
+            if (!h.start().isBefore(h.end())) {
+                throw invalid("On " + dayName(h.day()) + " the start time must be before the end time");
+            }
+            if (!seen.add(h.day())) {
+                throw invalid(dayName(h.day()) + " is listed twice");
+            }
+        }
+        List<WorkingHours> sorted = new ArrayList<>(hours);
+        sorted.sort(Comparator.comparing(WorkingHours::day));
+        return sorted;
+    }
+
+    /**
+     * Checks date exceptions: one per date, custom hours need start before end, notes are
+     * short. Past dates are dropped since they no longer matter. Sorted by date.
+     */
+    public List<DayException> cleanExceptions(List<DayException> exceptions) {
+        if (exceptions == null) {
+            return new ArrayList<>();
+        }
+        Set<LocalDate> seen = new HashSet<>();
+        List<DayException> cleaned = new ArrayList<>();
+        for (DayException e : exceptions) {
+            if (e == null || e.date() == null) {
+                throw invalid("Each exception needs a date");
+            }
+            if (!seen.add(e.date())) {
+                throw invalid(e.date() + " is listed twice");
+            }
+            String note = e.note() == null || e.note().isBlank() ? null : e.note().trim();
+            if (note != null && note.length() > MAX_NOTE_LENGTH) {
+                throw invalid("Notes can be at most " + MAX_NOTE_LENGTH + " characters");
+            }
+            if (e.closed()) {
+                cleaned.add(DayException.dayOff(e.date(), note));
+            } else {
+                if (e.start() == null || e.end() == null || !e.start().isBefore(e.end())) {
+                    throw invalid("Custom hours on " + e.date() + " need a start time before the end time");
+                }
+                cleaned.add(DayException.customHours(e.date(), e.start(), e.end(), note));
+            }
+        }
+        return upcoming(cleaned);
+    }
+
+    /** Exceptions from today on, sorted by date. */
+    private List<DayException> upcoming(List<DayException> exceptions) {
+        LocalDate today = LocalDate.now(clock.withZone(rules.timezone()));
+        return exceptions.stream()
+                .filter(e -> !e.date().isBefore(today))
+                .sorted(Comparator.comparing(DayException::date))
+                .toList();
+    }
+
+    private static String dayName(DayOfWeek day) {
+        String name = day.name();
+        return name.charAt(0) + name.substring(1).toLowerCase();
+    }
+
+    private static ApiException invalid(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED, message);
+    }
+}

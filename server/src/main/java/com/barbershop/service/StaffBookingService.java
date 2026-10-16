@@ -1,0 +1,164 @@
+package com.barbershop.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+import com.barbershop.config.BookingRules;
+import com.barbershop.dto.StaffBookingDto;
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
+import com.barbershop.model.Barber;
+import com.barbershop.model.Booking;
+import com.barbershop.model.BookingStatus;
+import com.barbershop.repository.BarberRepository;
+import com.barbershop.repository.BookingRepository;
+import com.barbershop.security.StaffUser;
+
+/**
+ * Bookings as staff see and manage them. Barbers only ever see and change their own
+ * bookings; the admin sees everyone's.
+ */
+@Service
+public class StaffBookingService {
+
+    private static final Logger log = LoggerFactory.getLogger(StaffBookingService.class);
+    /** Without a date range, the list shows the last week and everything bookable ahead. */
+    private static final int DEFAULT_DAYS_BACK = 7;
+    private static final int MAX_RANGE_DAYS = 366;
+
+    private final BookingRepository bookings;
+    private final BarberRepository barbers;
+    private final MongoTemplate mongo;
+    private final BookingService bookingService;
+    private final BookingMailer mailer;
+    private final BookingRules rules;
+    private final Clock clock;
+
+    public StaffBookingService(BookingRepository bookings, BarberRepository barbers, MongoTemplate mongo,
+            BookingService bookingService, BookingMailer mailer, BookingRules rules, Clock clock) {
+        this.bookings = bookings;
+        this.barbers = barbers;
+        this.mongo = mongo;
+        this.bookingService = bookingService;
+        this.mailer = mailer;
+        this.rules = rules;
+        this.clock = clock;
+    }
+
+    /**
+     * Bookings starting on dates from..to (inclusive, shop time), earliest first.
+     * {@code barberId} null means every barber (admin only); {@code status} null means any status.
+     */
+    public List<StaffBookingDto> list(String barberId, LocalDate from, LocalDate to, BookingStatus status) {
+        LocalDate today = LocalDate.now(clock.withZone(rules.timezone()));
+        LocalDate start = from != null ? from : today.minusDays(DEFAULT_DAYS_BACK);
+        LocalDate end = to != null ? to : today.plusDays(rules.maxDaysAhead());
+        if (end.isBefore(start) || start.plusDays(MAX_RANGE_DAYS).isBefore(end)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
+                    "Pick a date range of at most " + MAX_RANGE_DAYS + " days, with 'from' before 'to'");
+        }
+        Criteria criteria = Criteria.where("startsAt")
+                .gte(start.atStartOfDay(rules.timezone()).toInstant())
+                .lt(end.plusDays(1).atStartOfDay(rules.timezone()).toInstant());
+        if (barberId != null) {
+            criteria = criteria.and("barberId").is(barberId);
+        }
+        if (status != null) {
+            criteria = criteria.and("status").is(status);
+        }
+        List<Booking> found = mongo.find(Query.query(criteria).with(Sort.by("startsAt")), Booking.class);
+        Map<String, Barber> barbersById = barbers.findAll().stream()
+                .collect(Collectors.toMap(Barber::getId, Function.identity()));
+        return found.stream().map(b -> toDto(b, barbersById.get(b.getBarberId()))).toList();
+    }
+
+    /**
+     * Marks a booking Done, No-show or Cancelled.
+     * - Done / No-show only once the appointment has started; switching between the two fixes a mistake.
+     * - Cancel only while the booking is still booked (the shop can cancel at any time, even last minute).
+     * - A cancelled booking stays cancelled: its time may already be booked by someone else.
+     */
+    public StaffBookingDto updateStatus(String bookingId, BookingStatus newStatus, StaffUser user) {
+        Booking booking = bookings.findById(bookingId)
+                .filter(b -> user.isAdmin() || b.getBarberId().equals(user.barberId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND, "Booking not found"));
+        BookingStatus current = booking.getStatus();
+        Instant now = clock.instant();
+
+        switch (newStatus) {
+            case BOOKED -> throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
+                    "Status can be changed to DONE, NO_SHOW or CANCELLED");
+            case DONE, NO_SHOW -> {
+                if (current == BookingStatus.CANCELLED) {
+                    throw notActive("This booking was cancelled");
+                }
+                if (booking.getStartsAt().isAfter(now)) {
+                    throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT,
+                            "You can mark a booking done or no-show once the appointment has started");
+                }
+            }
+            case CANCELLED -> {
+                if (current != BookingStatus.BOOKED) {
+                    throw notActive("Only booked appointments can be cancelled; this one is "
+                            + current.name().toLowerCase().replace('_', '-'));
+                }
+                booking.setCancelledAt(now);
+            }
+        }
+        if (current == newStatus) {
+            return toDto(booking, barbers.findById(booking.getBarberId()).orElse(null));
+        }
+        booking.setStatus(newStatus);
+        Booking saved = bookings.save(booking);
+        log.info("{} set {} to {}", user.username(), saved.getCode(), newStatus);
+
+        Barber barber = barbers.findById(saved.getBarberId()).orElse(null);
+        // Let the customer know if the shop cancels an appointment that is still ahead
+        if (newStatus == BookingStatus.CANCELLED && saved.getEmail() != null && saved.getStartsAt().isAfter(now)) {
+            mailer.bookingCancelled(bookingService.toDto(saved, barber), saved.getEmail());
+        }
+        return toDto(saved, barber);
+    }
+
+    private static ApiException notActive(String message) {
+        return new ApiException(HttpStatus.CONFLICT, ErrorCode.BOOKING_NOT_ACTIVE, message);
+    }
+
+    StaffBookingDto toDto(Booking b, Barber barber) {
+        ZonedDateTime local = b.getStartsAt().atZone(rules.timezone());
+        boolean awaitingStatus = b.getStatus() == BookingStatus.BOOKED && !b.getEndsAt().isAfter(clock.instant());
+        return new StaffBookingDto(
+                b.getId(),
+                b.getCode(),
+                b.getStatus(),
+                b.getServiceName(),
+                b.getBarberId(),
+                barber == null ? null : barber.getName(),
+                local.toLocalDate(),
+                local.toLocalTime(),
+                b.getStartsAt(),
+                b.getEndsAt(),
+                b.getPriceAtBooking(),
+                b.getCustomerName(),
+                b.getPhone(),
+                b.getEmail(),
+                b.getNotes(),
+                b.isAnonymized(),
+                awaitingStatus);
+    }
+}

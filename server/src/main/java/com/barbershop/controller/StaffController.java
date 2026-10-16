@@ -1,0 +1,86 @@
+package com.barbershop.controller;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.barbershop.dto.ScheduleDto;
+import com.barbershop.dto.StaffBookingDto;
+import com.barbershop.dto.StatusUpdateRequest;
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
+import com.barbershop.model.BookingStatus;
+import com.barbershop.security.StaffUser;
+import com.barbershop.service.ScheduleService;
+import com.barbershop.service.StaffBookingService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+
+/** A barber's own bookings and hours. Everything here is scoped to the signed-in barber. */
+@RestController
+@RequestMapping("/api/staff")
+@Tag(name = "Barber", description = "The signed-in barber's own bookings and working hours")
+@SecurityRequirement(name = "bearer")
+public class StaffController {
+
+    private final StaffBookingService staffBookings;
+    private final ScheduleService schedules;
+
+    public StaffController(StaffBookingService staffBookings, ScheduleService schedules) {
+        this.staffBookings = staffBookings;
+        this.schedules = schedules;
+    }
+
+    @GetMapping("/bookings")
+    @Operation(summary = "My bookings", description = "Dates are inclusive. Default: the last 7 days and the next 30.")
+    public List<StaffBookingDto> bookings(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) BookingStatus status) {
+        return staffBookings.list(barberId(jwt), from, to, status);
+    }
+
+    @PatchMapping("/bookings/{id}")
+    @Operation(summary = "Mark one of my bookings Done, No-show or Cancelled")
+    public StaffBookingDto updateStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
+            @Valid @RequestBody StatusUpdateRequest request) {
+        barberId(jwt); // the admin has no own bookings and uses /api/admin/bookings
+        return staffBookings.updateStatus(id, request.status(), StaffUser.from(jwt));
+    }
+
+    @GetMapping("/schedule")
+    @Operation(summary = "My weekly hours and upcoming date exceptions")
+    public ScheduleDto schedule(@AuthenticationPrincipal Jwt jwt) {
+        return schedules.get(barberId(jwt));
+    }
+
+    @PutMapping("/schedule")
+    @Operation(summary = "Replace my weekly hours and date exceptions")
+    public ScheduleDto updateSchedule(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ScheduleDto schedule) {
+        return schedules.update(barberId(jwt), schedule);
+    }
+
+    /** The signed-in barber; the admin login is not a barber and has no own bookings or hours. */
+    private static String barberId(Jwt jwt) {
+        String barberId = StaffUser.from(jwt).barberId();
+        if (barberId == null) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN,
+                    "This login is not linked to a barber. Use the admin pages instead.");
+        }
+        return barberId;
+    }
+}

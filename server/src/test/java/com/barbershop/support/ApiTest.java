@@ -1,0 +1,88 @@
+package com.barbershop.support;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.barbershop.model.Booking;
+import com.barbershop.model.BookingStatus;
+import com.barbershop.model.Role;
+import com.barbershop.model.User;
+import com.barbershop.repository.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+
+/** Integration tests through HTTP, with helpers for staff logins (all test logins start with "test-"). */
+@AutoConfigureMockMvc
+public abstract class ApiTest extends IntegrationTest {
+
+    protected static final String ADMIN_PASSWORD = "test-admin-password";
+    protected static final String BARBER_PASSWORD = "barber-password";
+
+    @Autowired
+    protected MockMvc mvc;
+    @Autowired
+    protected UserRepository users;
+    @Autowired
+    protected PasswordEncoder passwordEncoder;
+
+    @AfterEach
+    void removeTestLogins() {
+        users.deleteAll(users.findAll().stream().filter(u -> u.getUsername().startsWith("test-")).toList());
+    }
+
+    protected ResultActions login(String username, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)));
+    }
+
+    /** Signs in and returns the "Authorization" header value. */
+    protected String bearer(String username, String password) throws Exception {
+        String body = login(username, password).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.read(body, "$.token");
+    }
+
+    protected String adminBearer() throws Exception {
+        return bearer("admin", ADMIN_PASSWORD);
+    }
+
+    /** Creates a login "test-<firstname>" for a seeded barber, signs in and returns the header value. */
+    protected String barberBearer(String firstName) throws Exception {
+        String username = "test-" + firstName.toLowerCase();
+        createBarberLogin(username, firstName);
+        return bearer(username, BARBER_PASSWORD);
+    }
+
+    protected void createBarberLogin(String username, String firstName) {
+        users.save(new User(username, passwordEncoder.encode(BARBER_PASSWORD), Role.BARBER, barber(firstName).getId()));
+    }
+
+    /** Saves a one-hour booking directly, skipping the booking rules (e.g. to create past bookings). */
+    protected Booking booking(String barberFirstName, LocalDate date, String time, BookingStatus status) {
+        Booking b = new Booking();
+        b.setCode("FS-" + Long.toString(System.nanoTime(), 36).toUpperCase().substring(0, 6));
+        b.setServiceId(service("Street Cut").getId());
+        b.setServiceName("Street Cut");
+        b.setPriceAtBooking(service("Street Cut").getPrice());
+        b.setBarberId(barber(barberFirstName).getId());
+        b.setStartsAt(at(date, time));
+        b.setEndsAt(at(date, time).plusSeconds(3600));
+        b.setSlots(List.of(at(date, time)));
+        b.setStatus(status);
+        b.setCustomerName("Ivan Petrov");
+        b.setPhone("+359888123456");
+        b.setEmail("ivan@example.com");
+        b.setNotes("Short on the sides");
+        b.setCreatedAt(clock.instant());
+        return bookings.save(b);
+    }
+}
