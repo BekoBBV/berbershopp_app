@@ -9,6 +9,7 @@ Customers book online **without an account**; barbers and the owner manage every
 - Browse services, barbers, reviews, gallery and opening hours
 - Book in 4 steps: service → barber (or *first available*) → time (7 days at a glance) → details
 - Get a booking code (e.g. `FS-7K3QXM`) on screen and, if an email is given, by email
+- With an email: a reminder 24 hours before the appointment, with the code and the cancel link
 - Find, view and cancel a booking with **booking code + phone number** (until 2 hours before)
 - Leave a review (shown after approval) and send a message through the contact form
 
@@ -92,7 +93,7 @@ cd server
 ./mvnw test
 ```
 
-99 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+101 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 ## Project structure
 

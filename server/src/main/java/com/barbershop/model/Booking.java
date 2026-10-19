@@ -54,6 +54,8 @@ public class Booking {
 
     private Instant createdAt;
     private Instant cancelledAt;
+    /** When the reminder email went out (null: not sent). */
+    private Instant reminderSentAt;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -105,4 +107,7 @@ public class Booking {
 
     public Instant getCancelledAt() { return cancelledAt; }
     public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
+
+    public Instant getReminderSentAt() { return reminderSentAt; }
+    public void setReminderSentAt(Instant reminderSentAt) { this.reminderSentAt = reminderSentAt; }
 }

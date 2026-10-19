@@ -20,7 +20,8 @@ import com.barbershop.config.ShopInfo;
 import com.barbershop.dto.BookingDto;
 
 /**
- * Emails customers their booking confirmation (with the booking code) and cancellation notice.
+ * Emails customers their booking confirmation (with the booking code), a reminder the day before
+ * (see ReminderJob) and cancellation notices.
  *
  * Sending happens in the background (@Async), so a slow or broken mail server never delays
  * or fails a booking. If no mail server is configured (spring.mail.host is empty), emails
@@ -66,6 +67,29 @@ public class BookingMailer {
                 """.formatted(booking.customerName(), booking.code(), DATE.format(booking.date()), booking.time(),
                 booking.serviceName(), booking.barberName(), euros(booking.price()),
                 shop.address(), rules.cancelCutoff().toHours(), shop.websiteUrl(), shop.name(), shop.phone()));
+    }
+
+    @Async
+    public void bookingReminder(BookingDto booking, String email) {
+        send(email, "Reminder: " + shop.name() + " on " + DATE.format(booking.date()) + " at " + booking.time(), """
+                Hi %s,
+
+                A quick reminder of your appointment:
+
+                  When:          %s at %s
+                  Service:       %s with %s
+                  Price:         €%s (pay at the shop)
+                  Where:         %s
+                  Booking code:  %s
+
+                Can't make it? Please cancel online until %d hours before, so someone else can take the chair:
+                %s/cancel
+                You'll need your booking code and the phone number you booked with.
+
+                %s · %s
+                """.formatted(booking.customerName(), DATE.format(booking.date()), booking.time(),
+                booking.serviceName(), booking.barberName(), euros(booking.price()), shop.address(), booking.code(),
+                rules.cancelCutoff().toHours(), shop.websiteUrl(), shop.name(), shop.phone()));
     }
 
     @Async

@@ -27,5 +27,7 @@ public record BookingRules(
         @DefaultValue("24h") Duration anonymizeAfter,
         /** Failed code + phone lookups allowed per IP within {@link #lookupWindow}. */
         @DefaultValue("5") int maxFailedLookups,
-        @DefaultValue("15m") Duration lookupWindow) {
+        @DefaultValue("15m") Duration lookupWindow,
+        /** Customers with an email get a reminder this long before the appointment. */
+        @DefaultValue("24h") Duration reminderBefore) {
 }
