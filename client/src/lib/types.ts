@@ -144,6 +144,8 @@ export type AdminBarber = Barber & {
   active: boolean
   /** Login username, null if the barber has no login yet */
   username: string | null
+  /** Upcoming bookings outside their hours (they stay booked until someone cancels them) */
+  conflicts: StaffBooking[]
 }
 export type AdminService = Service & { sortOrder: number; active: boolean }
 export type AdminReview = Review & { approved: boolean }

@@ -1,0 +1,91 @@
+import { useState, type FormEvent } from "react"
+import { Scissors } from "lucide-react"
+import { useLocation, useNavigate } from "react-router"
+import { SprayDisc } from "../../components/brand"
+import { AppLink, Button, Eyebrow, Heading, Input } from "../../components/ui"
+import { api } from "../../lib/api"
+import { errorText } from "../../lib/useLoad"
+import type { LoginResponse } from "../../lib/types"
+import { accents } from "../../features/staff/staffUtils"
+import { Feedback } from "../../features/staff/StaffUi"
+
+/** Staff sign-in (/staff/login): one page for barbers and the admin. */
+export function StaffLogin() {
+  const [username, setUsername] = useState("")
+  const [password, setPassword] = useState("")
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const expired = (location.state as { expired?: boolean } | null)?.expired
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setLoading(true)
+    setError("")
+    try {
+      const result = await api<LoginResponse>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      })
+      navigate(result.user.role === "ADMIN" ? "/admin" : "/staff", {
+        replace: true,
+      })
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <main className="login-page">
+      <div className="login-art">
+        <div className="login-tag">
+          STAFF
+          <br />
+          <span>ONLY</span>
+        </div>
+        {accents.map((accent) => (
+          <SprayDisc key={accent} accent={accent} />
+        ))}
+      </div>
+      <section className="login-panel">
+        <AppLink to="/" className="brand">
+          <Scissors /> FADE <span>STREET</span>
+        </AppLink>
+        <div>
+          <Eyebrow>Staff deck</Eyebrow>
+          <Heading level={1}>Back in the chair.</Heading>
+          <p>
+            Barbers see their own appointments and hours. The shop owner signs
+            in as admin to run the whole shop.
+          </p>
+        </div>
+        <form onSubmit={submit}>
+          {expired && !error ? (
+            <Feedback notice="Your session ended. Please sign in again." />
+          ) : null}
+          <Input
+            label="Username"
+            autoComplete="username"
+            required
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <Input
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Feedback error={error} />
+          <Button type="submit" loading={loading}>
+            Sign in <Scissors />
+          </Button>
+        </form>
+        <small>Staff only. Ask the shop owner for your login.</small>
+      </section>
+    </main>
+  )
+}

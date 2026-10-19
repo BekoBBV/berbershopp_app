@@ -97,7 +97,8 @@ cd server
 ## Project structure
 
 ```
-client/                 React app (pages, components, api.ts = the only place that calls the server)
+client/                 React app: pages/ (public site), pages/staff/ (staff + admin screens),
+                        features/ (booking flow state, shared staff helpers), lib/api.ts (the only place that calls the server)
 server/
   config/               app setup, booking rules, demo data seeder, security + login tokens, Mongo settings
   controller/           REST endpoints: public (/api/...), barber (/api/staff/...), admin (/api/admin/...)

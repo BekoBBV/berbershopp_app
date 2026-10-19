@@ -1,0 +1,186 @@
+import { useState, type FormEvent } from "react"
+import { Plus } from "lucide-react"
+import { Button, Eyebrow, Heading, Input, Select } from "../../components/ui"
+import { formatMoney } from "../../lib/data"
+import type { AdminService } from "../../lib/types"
+import {
+  palettes,
+  send,
+  useAction,
+  useStaffLoad,
+} from "../../features/staff/staffUtils"
+import { Feedback, Loading } from "../../features/staff/StaffUi"
+
+/** Admin: add, edit, hide and show services (/admin/services). */
+type ServiceDraft = Pick<
+  AdminService,
+  "name" | "description" | "price" | "label" | "palette"
+>
+const emptyService: ServiceDraft = {
+  name: "",
+  description: "",
+  price: 28,
+  label: "",
+  palette: "blue",
+}
+
+export function AdminServices() {
+  const { data: items, error, reload } = useStaffLoad<AdminService[]>("/admin/services")
+  const [draft, setDraft] = useState(emptyService)
+  const [editing, setEditing] = useState("")
+  const action = useAction()
+  const fieldError = action.fieldErrors
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const ok = await action.run(
+      "save",
+      () =>
+        send(
+          editing ? `/admin/services/${editing}` : "/admin/services",
+          editing ? "PUT" : "POST",
+          draft,
+        ),
+      editing ? "Service saved." : "Service added to the booking page.",
+    )
+    if (ok) {
+      setDraft(emptyService)
+      setEditing("")
+      reload()
+    }
+  }
+  const setActive = (item: AdminService, active: boolean) =>
+    action
+      .run(
+        item.id,
+        () =>
+          active
+            ? send(`/admin/services/${item.id}`, "PUT", { ...item, active: true })
+            : send(`/admin/services/${item.id}`, "DELETE"),
+        active
+          ? `${item.name} is bookable again.`
+          : `${item.name} is hidden from the booking page.`,
+      )
+      .then((ok) => ok && reload())
+  return (
+    <div className="dashboard-content">
+      <div className="dashboard-heading">
+        <div>
+          <Eyebrow>Cut list</Eyebrow>
+          <Heading level={1}>Services.</Heading>
+        </div>
+      </div>
+      <form className="details-form admin-form" onSubmit={save}>
+        <Heading level={3}>{editing ? "Edit service" : "Add service"}</Heading>
+        <Input
+          label="Name"
+          required
+          maxLength={60}
+          value={draft.name}
+          error={fieldError.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+        <Input
+          label="Description"
+          maxLength={300}
+          value={draft.description}
+          error={fieldError.description}
+          onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+        />
+        <Input
+          label="Price EUR"
+          type="number"
+          min={0}
+          max={1000}
+          step={0.01}
+          required
+          value={draft.price}
+          error={fieldError.price}
+          onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })}
+        />
+        <Input
+          label="Label"
+          maxLength={12}
+          placeholder="MD 06"
+          value={draft.label}
+          error={fieldError.label}
+          onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+        />
+        <Select
+          label="Palette"
+          value={draft.palette}
+          onChange={(e) => setDraft({ ...draft, palette: e.target.value })}
+        >
+          {palettes.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </Select>
+        <Feedback error={action.error} notice={action.notice} />
+        <div className="row-actions">
+          <Button type="submit" loading={action.busy === "save"}>
+            <Plus /> {editing ? "Save service" : "Add service"}
+          </Button>
+          {editing ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setEditing("")
+                setDraft(emptyService)
+                action.clear()
+              }}
+            >
+              Cancel edit
+            </Button>
+          ) : null}
+        </div>
+      </form>
+      {!items ? (
+        <Loading error={error} />
+      ) : (
+        <div className="booking-table">
+          {items.map((item) => (
+            <article key={item.id}>
+              <div>
+                <Heading level={3}>
+                  {item.name} · {formatMoney(item.price)}
+                </Heading>
+                <p>
+                  {[item.label, item.palette, item.description]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              {item.active ? null : <span className="status">Hidden</span>}
+              <div className="row-actions">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setEditing(item.id)
+                    setDraft({
+                      name: item.name,
+                      description: item.description,
+                      price: item.price,
+                      label: item.label,
+                      palette: item.palette,
+                    })
+                    action.clear()
+                    window.scrollTo({ top: 0, behavior: "smooth" })
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="ghost"
+                  loading={action.busy === item.id}
+                  onClick={() => setActive(item, !item.active)}
+                >
+                  {item.active ? "Hide" : "Show again"}
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

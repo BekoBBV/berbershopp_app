@@ -1,18 +1,12 @@
 import { createBrowserRouter } from "react-router"
 import Home from "../pages/Home"
-import {
-  AdminBarbers,
-  AdminBookings,
-  AdminGuard,
-  AdminMessages,
-  AdminOverview,
-  AdminReviews,
-  AdminServices,
-  BarberDashboard,
-  BarberGuard,
-  StaffHours,
-  StaffLogin,
-} from "../pages/Staff"
+import { StaffLogin } from "../pages/staff/StaffLogin"
+import { AdminGuard, BarberGuard } from "../pages/staff/StaffLayout"
+import { BarberDashboard, StaffHours } from "../pages/staff/BarberPages"
+import { AdminBookings, AdminOverview } from "../pages/staff/AdminDashboard"
+import { AdminServices } from "../pages/staff/AdminServices"
+import { AdminBarbers } from "../pages/staff/AdminBarbers"
+import { AdminMessages, AdminReviews } from "../pages/staff/AdminInbox"
 import {
   BarberStep,
   Confirmation,

@@ -1,0 +1,325 @@
+import { useEffect, useState, type FormEvent } from "react"
+import { Plus } from "lucide-react"
+import {
+  Button,
+  Eyebrow,
+  Heading,
+  Input,
+  Select,
+  Textarea,
+} from "../../components/ui"
+import { api } from "../../lib/api"
+import type { Accent, AdminBarber, StaffBooking } from "../../lib/types"
+import {
+  accents,
+  plural,
+  send,
+  token,
+  useAction,
+  useStaffLoad,
+} from "../../features/staff/staffUtils"
+import {
+  ConflictWarning,
+  Feedback,
+  Loading,
+  ScheduleEditor,
+} from "../../features/staff/StaffUi"
+
+/** Admin: barbers, their hours and days off, deactivation and logins (/admin/barbers). */
+type BarberDraft = Omit<
+  AdminBarber,
+  "id" | "sortOrder" | "active" | "username" | "conflicts"
+>
+const emptyBarber: BarberDraft = {
+  name: "",
+  handle: "",
+  specialty: "",
+  bio: "",
+  photoUrl: null,
+  accent: "red",
+  weeklyHours: [],
+  exceptions: [],
+}
+const toDraft = (item: AdminBarber): BarberDraft => ({
+  name: item.name,
+  handle: item.handle,
+  specialty: item.specialty,
+  bio: item.bio,
+  photoUrl: item.photoUrl,
+  accent: item.accent,
+  weeklyHours: item.weeklyHours,
+  exceptions: item.exceptions,
+})
+
+export function AdminBarbers() {
+  const { data: items, error, reload } = useStaffLoad<AdminBarber[]>("/admin/barbers")
+  const [draft, setDraft] = useState(emptyBarber)
+  const [editing, setEditing] = useState("")
+  const [loginFor, setLoginFor] = useState<AdminBarber | null>(null)
+  const [username, setUsername] = useState("")
+  const [password, setPassword] = useState("")
+  const action = useAction()
+  // Bookings outside the hours just saved (shown under the form)
+  const [conflicts, setConflicts] = useState<StaffBooking[]>([])
+  const login = useAction()
+  const fieldError = action.fieldErrors
+  // Bring the login form into view when it opens below the barber form
+  useEffect(() => {
+    if (loginFor)
+      document
+        .getElementById("barber-login")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [loginFor])
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setConflicts([])
+    const ok = await action.run(
+      "save",
+      async () => {
+        const saved = await api<AdminBarber>(
+          editing ? `/admin/barbers/${editing}` : "/admin/barbers",
+          {
+            method: editing ? "PUT" : "POST",
+            token: token(),
+            body: JSON.stringify(draft),
+          },
+        )
+        setConflicts(saved.conflicts)
+      },
+      editing
+        ? "Barber saved."
+        : "Barber added. Create a login so they can see their bookings.",
+    )
+    if (ok) {
+      setDraft(emptyBarber)
+      setEditing("")
+      reload()
+    }
+  }
+  const setActive = (item: AdminBarber, active: boolean) => {
+    if (
+      !active &&
+      !window.confirm(
+        `Deactivate ${item.name}? They disappear from the booking page and can no longer sign in.`,
+      )
+    )
+      return
+    action
+      .run(
+        item.id,
+        () =>
+          active
+            ? send(`/admin/barbers/${item.id}`, "PUT", { ...toDraft(item), active: true })
+            : send(`/admin/barbers/${item.id}`, "DELETE"),
+        active ? `${item.name} is back on the booking page.` : `${item.name} is deactivated.`,
+      )
+      .then((ok) => ok && reload())
+  }
+  async function saveLogin(event: FormEvent) {
+    event.preventDefault()
+    if (!loginFor) return
+    const ok = await login.run(
+      "login",
+      () => send(`/admin/barbers/${loginFor.id}/login`, "POST", { username, password }),
+      `Login saved for ${loginFor.name}. Share the username and password with them.`,
+    )
+    if (ok) {
+      setPassword("")
+      reload()
+    }
+  }
+  return (
+    <div className="dashboard-content">
+      <div className="dashboard-heading">
+        <div>
+          <Eyebrow>The crew</Eyebrow>
+          <Heading level={1}>Barbers.</Heading>
+        </div>
+      </div>
+      <form className="details-form admin-form" onSubmit={save}>
+        <Heading level={3}>{editing ? "Edit barber" : "Add barber"}</Heading>
+        <Input
+          label="Name"
+          required
+          maxLength={60}
+          value={draft.name}
+          error={fieldError.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+        <Input
+          label="Handle"
+          maxLength={40}
+          placeholder="@handle"
+          value={draft.handle}
+          error={fieldError.handle}
+          onChange={(e) => setDraft({ ...draft, handle: e.target.value })}
+        />
+        <Input
+          label="Specialty"
+          maxLength={60}
+          value={draft.specialty}
+          error={fieldError.specialty}
+          onChange={(e) => setDraft({ ...draft, specialty: e.target.value })}
+        />
+        <Textarea
+          label="Bio"
+          maxLength={500}
+          value={draft.bio}
+          onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
+        />
+        <Input
+          label="Photo URL"
+          placeholder="https://… or /barbers/photo.jpg"
+          value={draft.photoUrl || ""}
+          error={fieldError.photoUrl}
+          onChange={(e) => setDraft({ ...draft, photoUrl: e.target.value || null })}
+        />
+        <Select
+          label="Accent"
+          value={draft.accent}
+          onChange={(e) => setDraft({ ...draft, accent: e.target.value as Accent })}
+        >
+          {accents.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </Select>
+        <Heading level={3}>Weekly hours</Heading>
+        <ScheduleEditor
+          weeklyHours={draft.weeklyHours}
+          exceptions={draft.exceptions}
+          onChange={(weeklyHours, exceptions) =>
+            setDraft({ ...draft, weeklyHours, exceptions })
+          }
+        />
+        <Feedback error={action.error} notice={action.notice} />
+        <ConflictWarning
+          conflicts={conflicts}
+          hint="They are still booked. Cancel them under All bookings if the barber can't take them."
+        />
+        <div className="row-actions">
+          <Button type="submit" loading={action.busy === "save"}>
+            <Plus /> {editing ? "Save barber" : "Add barber"}
+          </Button>
+          {editing ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setEditing("")
+                setDraft(emptyBarber)
+                action.clear()
+              }}
+            >
+              Cancel edit
+            </Button>
+          ) : null}
+        </div>
+      </form>
+      {loginFor ? (
+        <form
+          id="barber-login"
+          className="details-form admin-form"
+          onSubmit={saveLogin}
+        >
+          <Heading level={3}>Login for {loginFor.name}</Heading>
+          <p>
+            {loginFor.username
+              ? `Current username: ${loginFor.username}. Saving sets a new password.`
+              : "This barber has no login yet."}
+          </p>
+          <Input
+            label="Username"
+            required
+            autoComplete="off"
+            pattern="[A-Za-z0-9._\-]{3,30}"
+            title="3–30 letters, digits, dots, dashes or underscores"
+            value={username}
+            error={login.fieldErrors.username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <Input
+            label="New password"
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={password}
+            error={login.fieldErrors.password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Feedback error={login.error} notice={login.notice} />
+          <div className="row-actions">
+            <Button type="submit" loading={login.busy === "login"}>
+              Save login
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setLoginFor(null)}>
+              Close
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {!items ? (
+        <Loading error={error} />
+      ) : (
+        <div className="booking-table">
+          {items.map((item) => (
+            <article key={item.id}>
+              <div>
+                <Heading level={3}>
+                  {item.name} <small>{item.handle}</small>
+                </Heading>
+                <p>
+                  {[
+                    item.specialty,
+                    plural(item.weeklyHours.length, "working day"),
+                    item.exceptions.length
+                      ? plural(item.exceptions.length, "upcoming exception")
+                      : "",
+                    item.username ? `login: ${item.username}` : "no login yet",
+                    item.conflicts.length
+                      ? `⚠ ${plural(item.conflicts.length, "booking")} outside hours`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              {item.active ? null : <span className="status">Inactive</span>}
+              <div className="row-actions">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setEditing(item.id)
+                    setDraft(toDraft(item))
+                    action.clear()
+                    window.scrollTo({ top: 0, behavior: "smooth" })
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setLoginFor(item)
+                    setUsername(item.username || "")
+                    setPassword("")
+                    login.clear()
+                  }}
+                >
+                  {item.username ? "Reset login" : "Create login"}
+                </Button>
+                <Button
+                  variant={item.active ? "danger" : "ghost"}
+                  loading={action.busy === item.id}
+                  onClick={() => setActive(item, !item.active)}
+                >
+                  {item.active ? "Deactivate" : "Reactivate"}
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
