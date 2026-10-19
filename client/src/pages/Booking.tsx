@@ -199,11 +199,13 @@ export function ServiceStep() {
       <p className="page-intro">
         Every service reserves the same one-hour chair slot.
       </p>
+      <h2 className="sr-only">Services</h2>
       {catalog.services.length ? (
         <div className="choice-grid">
           {catalog.services.map((service) => (
             <BareButton
               className="choice-button"
+              aria-pressed={draft.serviceId === service.id}
               // Keeps the barber: every barber offers every service, and "Book with …" pre-selects one
               onClick={() => update({ serviceId: service.id, slot: null })}
               key={service.id}
@@ -262,11 +264,13 @@ export function BarberStep() {
       <Eyebrow>Step two</Eyebrow>
       <Heading level={1}>Pick your chair.</Heading>
       <p className="page-intro">Every barber offers every service.</p>
+      <h2 className="sr-only">Barbers</h2>
       <div className="barber-choice-grid">
         <BareButton
           className={`barber-choice accent-cyan ${
             draft.barberId === "any" ? "selected" : ""
           }`}
+          aria-pressed={draft.barberId === "any"}
           onClick={() => update({ barberId: "any", slot: null })}
         >
           <SprayDisc accent="cyan" initials="ANY" />
@@ -284,6 +288,7 @@ export function BarberStep() {
             className={`barber-choice accent-${barber.accent} ${
               draft.barberId === barber.id ? "selected" : ""
             }`}
+            aria-pressed={draft.barberId === barber.id}
             onClick={() => update({ barberId: barber.id, slot: null })}
             key={barber.id}
           >
@@ -376,6 +381,7 @@ export function TimeStep() {
           <Button onClick={load}>Try again</Button>
         </div>
       ) : null}
+      <h2 className="sr-only">Available times</h2>
       {!loading && !error ? (
         <div className="slot-days">
           {availability?.days.map((day) => (
@@ -398,6 +404,13 @@ export function TimeStep() {
                       className={
                         draft.slot?.startsAt === slot.startsAt ? "selected" : ""
                       }
+                      aria-pressed={draft.slot?.startsAt === slot.startsAt}
+                      aria-label={`${slot.time} on ${new Intl.DateTimeFormat("en-GB", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                        timeZone: "UTC",
+                      }).format(new Date(`${day.date}T12:00:00Z`))}`}
                       onClick={() =>
                         update({ slot: { ...slot, date: day.date } })
                       }

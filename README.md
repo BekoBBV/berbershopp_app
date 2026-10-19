@@ -19,6 +19,10 @@ Customers book online **without an account**; barbers and the owner manage every
 - Logins last 12 hours. 5 wrong passwords block a username for 5 minutes, and 10 failed sign-ins block a visitor for 15 minutes
 - Changing hours never cancels bookings: upcoming bookings outside the new hours are listed as a warning until they are handled
 
+**Polish**
+- Works on phones (checked at 375 px on every page) and with the keyboard: skip link, visible focus, selected choices announced to screen readers, form errors linked to their fields
+- Forms check your input as you go (same rules as the server) and every page has its own tab title
+
 **Rules the server enforces**
 - Every appointment is one 60-minute slot; every barber offers every service
 - Bookable from 1 hour ahead up to 30 days ahead, within each barber's working hours

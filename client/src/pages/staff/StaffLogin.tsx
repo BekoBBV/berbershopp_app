@@ -40,7 +40,7 @@ export function StaffLogin() {
   }
   return (
     <main className="login-page">
-      <div className="login-art">
+      <div className="login-art" aria-hidden="true">
         <div className="login-tag">
           STAFF
           <br />
