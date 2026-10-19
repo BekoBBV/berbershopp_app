@@ -95,6 +95,8 @@ Double booking is impossible at database level: a unique index on *(barber, time
 
 ## Run it locally
 
+**Quickest on Windows:** once `secrets.properties` is set up (step 2), double-click **`start.bat`**. It builds the site, starts the server as one app and opens http://localhost:8080 when it is ready; close the window to stop it. **`reset-demo.bat`** does the same with fresh demo data (it asks first, and only runs while the app is stopped).
+
 ### 1. Install
 - **JDK 17 or newer** (developed with OpenJDK 27)
 - **Node.js 20 or newer** (developed with Node 24)
@@ -215,6 +217,8 @@ docs/api.md             the API reference (every endpoint, type and error code)
 docs/presentation.md    demo script, talking points and likely questions
 docs/figma-make-prompt  the prompt the Figma Make design was built from (kept as a record)
 PLAN.md                 working plan, phases and decisions log
+start.bat               Windows: build the site, start the app, open the browser
+reset-demo.bat          Windows: the same with fresh demo data
 ```
 
 ## Credits

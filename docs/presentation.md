@@ -4,8 +4,8 @@ About 8–10 minutes of demo, then questions. Times in brackets are rough target
 
 ## Before you present (the day before and 15 minutes before)
 
-- [ ] **Reset the data:** `cd server` → `./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo`, then stop it again (Ctrl+C).
-- [ ] **Start the app** the way you'll show it:
+- [ ] **Reset the data:** double-click `reset-demo.bat` (or `cd server` → `./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo`). It starts the app with fresh data — keep it running for the demo.
+- [ ] **Start the app** (if it isn't running): double-click `start.bat` / the *Fade Street* Desktop shortcut → http://localhost:8080. Or by hand:
   - one app: `cd client && npm run build`, then `cd ../server && ./mvnw spring-boot:run` → http://localhost:8080
   - or two terminals: `./mvnw spring-boot:run` in `server`, `npm run dev` in `client` → http://localhost:5173
 - [ ] **Atlas:** your current IP is allowed under *Network Access* (new Wi-Fi = new IP!).
