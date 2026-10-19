@@ -36,8 +36,13 @@ public class JwtConfig {
 
     private final SecretKey key;
 
-    public JwtConfig(@Value("${app.jwt.secret:}") String secret) {
+    public JwtConfig(@Value("${app.jwt.secret:}") String secret,
+            @Value("${app.jwt.require-secret:false}") boolean requireSecret) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < 32 && requireSecret) {
+            // Production: a random secret would silently sign everyone out on every restart
+            throw new IllegalStateException("Set app.jwt.secret (APP_JWT_SECRET) to at least 32 characters");
+        }
         if (bytes.length < 32) {
             if (!secret.isEmpty()) {
                 log.warn("app.jwt.secret is shorter than 32 characters; using a random secret instead");
