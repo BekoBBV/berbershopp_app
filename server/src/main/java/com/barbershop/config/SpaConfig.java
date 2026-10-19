@@ -25,15 +25,15 @@ public class SpaConfig implements WebMvcConfigurer {
                 .addResolver(new PathResourceResolver() {
                     @Override
                     protected Resource getResource(String path, Resource location) throws IOException {
-                        Resource requested = location.createRelative(path);
-                        if (requested.exists() && requested.isReadable()) {
+                        // Spring's own lookup, including its check that the file is inside static/
+                        Resource requested = super.getResource(path, location);
+                        if (requested != null) {
                             return requested;
                         }
                         if (path.startsWith("api/") || path.contains(".")) {
                             return null;
                         }
-                        Resource index = location.createRelative("index.html");
-                        return index.exists() ? index : null;
+                        return super.getResource("index.html", location);
                     }
                 });
     }

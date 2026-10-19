@@ -210,6 +210,23 @@ class AdminApiTest extends ApiTest {
     }
 
     @Test
+    void resettingAPasswordSignsOutOldSessions() throws Exception {
+        String oldSession = barberBearer("Cruz");
+        mvc.perform(get("/api/staff/bookings").header("Authorization", oldSession)).andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(1));
+        send(post("/api/admin/barbers/" + barber("Cruz").getId() + "/login"),
+                "{\"username\":\"test-cruz\",\"password\":\"brand-new-password\"}")
+                .andExpect(status().isCreated());
+
+        mvc.perform(get("/api/staff/bookings").header("Authorization", oldSession))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        String newSession = bearer("test-cruz", "brand-new-password");
+        mvc.perform(get("/api/staff/bookings").header("Authorization", newSession)).andExpect(status().isOk());
+    }
+
+    @Test
     void loginsNeedAFreeUsernameAndALongEnoughPassword() throws Exception {
         String nia = barber("Nia").getId();
         send(post("/api/admin/barbers/" + nia + "/login"), "{\"username\":\"admin\",\"password\":\"long-enough\"}")

@@ -7,7 +7,13 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -237,6 +243,32 @@ class BookingServiceTest extends IntegrationTest {
     }
 
     // --- Helpers ---
+
+    @Test
+    void phoneLimitHoldsForSimultaneousBookings() throws Exception {
+        // Three bookings for one phone number sent at the same moment: only two may get through
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        for (String time : List.of("10:00", "11:00", "12:00")) {
+            results.add(pool.submit(() -> {
+                go.await();
+                try {
+                    book("Street Cut", "Nia", time, "0888 777 666");
+                    return "booked";
+                } catch (ResponseStatusException e) {
+                    return String.valueOf(e.getBody().getProperties().get("code"));
+                }
+            }));
+        }
+        go.countDown();
+        List<String> outcomes = new ArrayList<>();
+        for (Future<String> f : results) {
+            outcomes.add(f.get(20, TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        assertThat(outcomes).containsExactlyInAnyOrder("booked", "booked", "PHONE_LIMIT_REACHED");
+    }
 
     private BookingDto book(String service, String barberName, String time, String phone) {
         String barberId = barberName == null ? null : barber(barberName).getId();

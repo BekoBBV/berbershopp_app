@@ -28,7 +28,7 @@ About 8–10 minutes of demo, then questions. Times in brackets are rough target
 
 ### 3. Customer manages the booking (1 min)
 1. **Manage booking** → enter the code and phone → the booking is shown.
-2. Mention: wrong code/phone 5 times → blocked 15 minutes; online cancelling closes 2 hours before.
+2. Mention: wrong code/phone 5 times → blocked 15 minutes; online cancelling closes 2 hours before. **Only mention it — don't demonstrate it:** on one computer every visitor is the same, so after 5 wrong tries your own next lookup would be blocked too (restarting the app clears it).
 3. (Optional) Cancel it — or keep it for the barber part.
 
 ### 4. Barber's view (1.5 min) — in the private window
@@ -47,7 +47,7 @@ About 8–10 minutes of demo, then questions. Times in brackets are rough target
 
 ### 6. Under the hood (1–2 min)
 - Swagger UI: the documented API.
-- `docs/api.md`, the test run (`./mvnw test` — 110 backend tests; `npm test` — 17 frontend tests), the GitHub Actions run.
+- `docs/api.md`, the test run (`./mvnw test` — over 100 backend tests; `npm test` — the frontend unit tests), the green GitHub Actions run.
 - The Figma file: design system + desktop and mobile screens, clickable prototype.
 
 ## Talking points
@@ -66,7 +66,7 @@ About 8–10 minutes of demo, then questions. Times in brackets are rough target
 
 **Emails** — confirmation with the code, cancellation notice, and a reminder 24 hours before. Sent in the background, so a slow mail server never slows down booking.
 
-**Quality** — 110 backend tests (availability, double booking, rules, emails, privacy jobs, login and roles, admin features) running against a separate test database with a fixed clock; 17 frontend unit tests; lint and type checks; GitHub Actions runs everything on each push. Checked on phones (375 px) and with the keyboard and screen-reader basics (skip link, labels, announced selections).
+**Quality** — over 100 backend tests (availability, double booking, rules, emails, privacy jobs, login and roles, admin features) running against a separate test database with a fixed clock; frontend unit tests; lint and type checks; GitHub Actions runs everything on each push. Checked on phones (375 px) and with the keyboard and screen-reader basics (skip link, labels, announced selections).
 
 ## Likely questions
 

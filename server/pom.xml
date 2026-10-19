@@ -122,6 +122,17 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- Never pack secrets.properties (database and admin passwords) into the jar: the jar reads a
+			     secrets.properties next to it, or environment variables (see README, production mode) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>secrets.properties</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
 			<!-- Load Mockito as a Java agent for tests; newer JDKs block agents that attach themselves at runtime -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

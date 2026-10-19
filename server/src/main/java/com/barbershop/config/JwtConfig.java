@@ -3,6 +3,8 @@ package com.barbershop.config;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -13,6 +15,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -21,6 +27,8 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
+import com.barbershop.model.User;
+import com.barbershop.repository.UserRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 /**
@@ -61,11 +69,28 @@ public class JwtConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(Clock clock) {
+    JwtDecoder jwtDecoder(Clock clock, UserRepository users) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         JwtTimestampValidator expiry = new JwtTimestampValidator();
         expiry.setClock(clock); // same clock as the rest of the app (tests control it)
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(expiry, new JwtIssuerValidator(ISSUER)));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(expiry, new JwtIssuerValidator(ISSUER),
+                loginStillValid(users)));
         return decoder;
+    }
+
+    /**
+     * A token only works while its login exists, is active and has not changed its password since
+     * the token was issued. So resetting a password (or deleting a login) signs out at once.
+     */
+    private static OAuth2TokenValidator<Jwt> loginStillValid(UserRepository users) {
+        OAuth2Error signInAgain = new OAuth2Error("invalid_token", "Please sign in again", null);
+        return jwt -> {
+            User user = users.findByUsername(jwt.getSubject()).orElse(null);
+            Instant issued = jwt.getIssuedAt();
+            boolean valid = user != null && user.isActive()
+                    && (user.getPasswordChangedAt() == null
+                            || (issued != null && !issued.isBefore(user.getPasswordChangedAt().truncatedTo(ChronoUnit.SECONDS))));
+            return valid ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(signInAgain);
+        };
     }
 }

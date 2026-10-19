@@ -80,42 +80,46 @@ public class BookingService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PHONE, "Please enter a valid phone number");
         }
 
-        // Stops one person (or a script) from reserving lots of slots without an account
-        long upcoming = bookings.countByPhoneAndStatusAndStartsAtAfter(phone, BookingStatus.BOOKED, clock.instant());
-        if (upcoming >= rules.maxUpcomingPerPhone()) {
-            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PHONE_LIMIT_REACHED, "This phone number already has "
-                    + rules.maxUpcomingPerPhone() + " upcoming bookings. Please cancel one first or call the shop.");
-        }
-
-        List<Barber> candidates = candidateBarbers(request.barberId(), start);
-
-        // Try each free barber in turn. If someone else grabbed the slot a moment ago,
-        // the database's unique slot index rejects the save and we move on.
-        for (Barber barber : candidates) {
-            Booking booking = new Booking();
-            booking.setServiceId(service.getId());
-            booking.setServiceName(service.getName());
-            booking.setPriceAtBooking(service.getPrice());
-            booking.setBarberId(barber.getId());
-            booking.setStartsAt(start);
-            booking.setEndsAt(availability.endOf(start));
-            booking.setSlots(List.of(start));
-            booking.setCustomerName(request.customerName().trim());
-            booking.setPhone(phone);
-            booking.setEmail(blankToNull(request.email()));
-            booking.setNotes(blankToNull(request.notes()));
-            booking.setCreatedAt(clock.instant());
-            if (trySave(booking)) {
-                log.info("Booked {} with {} at {}", booking.getCode(), barber.getName(), start);
-                BookingDto dto = toDto(booking, barber);
-                if (booking.getEmail() != null) {
-                    mailer.bookingConfirmed(dto, booking.getEmail());
-                }
-                return dto;
+        // One booking at a time per phone number, so two simultaneous requests can't both pass
+        // the per-phone limit below (one server; the double-booking guard itself is in the database)
+        synchronized (phoneLock(phone)) {
+            // Stops one person (or a script) from reserving lots of slots without an account
+            long upcoming = bookings.countByPhoneAndStatusAndStartsAtAfter(phone, BookingStatus.BOOKED, clock.instant());
+            if (upcoming >= rules.maxUpcomingPerPhone()) {
+                throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PHONE_LIMIT_REACHED, "This phone number already has "
+                        + rules.maxUpcomingPerPhone() + " upcoming bookings. Please cancel one first or call the shop.");
             }
-            log.info("Slot {} for {} was taken concurrently, trying next barber", start, barber.getName());
+
+            List<Barber> candidates = candidateBarbers(request.barberId(), start);
+
+            // Try each free barber in turn. If someone else grabbed the slot a moment ago,
+            // the database's unique slot index rejects the save and we move on.
+            for (Barber barber : candidates) {
+                Booking booking = new Booking();
+                booking.setServiceId(service.getId());
+                booking.setServiceName(service.getName());
+                booking.setPriceAtBooking(service.getPrice());
+                booking.setBarberId(barber.getId());
+                booking.setStartsAt(start);
+                booking.setEndsAt(availability.endOf(start));
+                booking.setSlots(List.of(start));
+                booking.setCustomerName(request.customerName().trim());
+                booking.setPhone(phone);
+                booking.setEmail(blankToNull(request.email()));
+                booking.setNotes(blankToNull(request.notes()));
+                booking.setCreatedAt(clock.instant());
+                if (trySave(booking)) {
+                    log.info("Booked {} with {} at {}", booking.getCode(), barber.getName(), start);
+                    BookingDto dto = toDto(booking, barber);
+                    if (booking.getEmail() != null) {
+                        mailer.bookingConfirmed(dto, booking.getEmail());
+                    }
+                    return dto;
+                }
+                log.info("Slot {} for {} was taken concurrently, trying next barber", start, barber.getName());
+            }
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SLOT_UNAVAILABLE, "Sorry, that time was just taken. Please pick another time.");
         }
-        throw new ApiException(HttpStatus.CONFLICT, ErrorCode.SLOT_UNAVAILABLE, "Sorry, that time was just taken. Please pick another time.");
     }
 
     /**
@@ -182,6 +186,18 @@ public class BookingService {
         return Optional.ofNullable(mongo.findAndModify(
                 Query.query(Criteria.where("_id").is(bookingId).and("status").is(expected)),
                 update, FindAndModifyOptions.options().returnNew(true), Booking.class));
+    }
+
+    private final Object[] phoneLocks = new Object[64];
+    {
+        for (int k = 0; k < phoneLocks.length; k++) {
+            phoneLocks[k] = new Object();
+        }
+    }
+
+    /** Same phone number, same lock; other numbers rarely share one (64 locks, chosen by hash). */
+    private Object phoneLock(String phone) {
+        return phoneLocks[Math.floorMod(phone.hashCode(), phoneLocks.length)];
     }
 
     /** The requested barber, or for "any barber" every free barber, least busy that day first. */

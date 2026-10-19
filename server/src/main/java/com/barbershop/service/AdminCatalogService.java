@@ -168,6 +168,7 @@ public class AdminCatalogService {
                 });
         login.setUsername(username);
         login.setPasswordHash(passwordEncoder.encode(request.password()));
+        login.setPasswordChangedAt(clock.instant()); // signs out sessions that used the old password
         login.setActive(true);
         try {
             users.save(login);

@@ -1,5 +1,7 @@
 package com.barbershop.model;
 
+import java.time.Instant;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -18,6 +20,8 @@ public class User {
     @Indexed(unique = true, sparse = true)
     private String barberId;
     private boolean active = true;
+    /** Tokens issued before this moment are no longer accepted (set when the password changes). */
+    private Instant passwordChangedAt;
 
     public User() {
     }
@@ -46,4 +50,7 @@ public class User {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public Instant getPasswordChangedAt() { return passwordChangedAt; }
+    public void setPasswordChangedAt(Instant passwordChangedAt) { this.passwordChangedAt = passwordChangedAt; }
 }

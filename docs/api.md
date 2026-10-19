@@ -77,7 +77,7 @@ type Booking = {
 | `POST /auth/login` | `{ username, password }` | `{ token, expiresAt, user: { username, role: "ADMIN" \| "BARBER", barberId \| null } }` |
 | `GET /auth/me` | | `{ username, role, barberId }` |
 
-Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/admin/**` call. It is valid for 12 hours. Usernames are not case-sensitive. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
+Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/admin/**` call. It is valid for 12 hours. Usernames are not case-sensitive. A token stops working as soon as its login is deleted or blocked, or its password is reset. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
 
 ## Barber (`/staff/**`, the signed-in barber only)
 
