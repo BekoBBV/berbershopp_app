@@ -11,7 +11,13 @@ import {
   Users,
   X,
 } from "lucide-react"
-import { Navigate, NavLink, Outlet, useNavigate } from "react-router"
+import {
+  Navigate,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router"
 import { SprayDisc } from "../../components/brand"
 import { BareButton, Button } from "../../components/ui"
 import {
@@ -22,6 +28,7 @@ import {
 } from "../../lib/api"
 import type { AuthUser, LoginResponse } from "../../lib/types"
 import { formatTime, initials } from "../../features/staff/staffUtils"
+import { usePageTitle } from "../../lib/usePageTitle"
 
 /** Sign-in guards and the dashboard frame (sidebar + top bar) around every staff page. */
 function Guard({ role }: { role: AuthUser["role"] }) {
@@ -80,6 +87,8 @@ function DashboardShell({
         ["/staff", "Today / upcoming", CalendarDays],
         ["/staff/hours", "My hours", Clock3],
       ] as const)
+  const { pathname } = useLocation()
+  usePageTitle(links.find(([to]) => to === pathname)?.[1] ?? (admin ? "Admin" : "Staff"))
   return (
     <main className="dashboard">
       <aside className={`dashboard-sidebar ${open ? "open" : ""}`}>

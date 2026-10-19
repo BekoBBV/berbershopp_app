@@ -20,6 +20,8 @@ import {
 import { ApiError, api } from "../lib/api"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
 import type { Booking } from "../lib/types"
+import { usePageTitle } from "../lib/usePageTitle"
+import { checkLookup, useFieldChecks } from "../lib/validation"
 
 const initials = (name: string) =>
   name
@@ -29,6 +31,7 @@ const initials = (name: string) =>
     .slice(0, 2)
 
 export function CancellationLookup() {
+  usePageTitle("Find your booking")
   // The confirmation page hands the code over in navigation state, so it never appears in the URL
   const location = useLocation()
   const [code, setCode] = useState(
@@ -39,8 +42,10 @@ export function CancellationLookup() {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  async function lookup(event: FormEvent) {
+  const checks = useFieldChecks(checkLookup(code, phone))
+  async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!checks.canSubmit(event.currentTarget)) return
     setLoading(true)
     setError("")
     try {
@@ -177,20 +182,28 @@ export function CancellationLookup() {
           start with FS- and aren’t case-sensitive. Online cancellation is free
           until 2 hours before the appointment.
         </p>
-        <form onSubmit={lookup}>
+        <form noValidate onSubmit={lookup} onBlur={checks.onBlur}>
           <Input
             label="Booking code"
+            name="code"
             placeholder="FS-7K3QXM"
+            autoComplete="off"
             required
+            maxLength={20}
             value={code}
+            error={checks.errorFor("code")}
             onChange={(event) => setCode(event.target.value)}
           />
           <Input
             label="Phone number"
+            name="phone"
             type="tel"
             placeholder="0888 123 456"
+            autoComplete="tel"
             required
+            maxLength={30}
             value={phone}
+            error={checks.errorFor("phone")}
             onChange={(event) => setPhone(event.target.value)}
           />
           {error ? (

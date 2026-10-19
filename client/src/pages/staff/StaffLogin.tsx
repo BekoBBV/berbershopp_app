@@ -8,9 +8,11 @@ import { errorText } from "../../lib/useLoad"
 import type { LoginResponse } from "../../lib/types"
 import { accents } from "../../features/staff/staffUtils"
 import { Feedback } from "../../features/staff/StaffUi"
+import { usePageTitle } from "../../lib/usePageTitle"
 
 /** Staff sign-in (/staff/login): one page for barbers and the admin. */
 export function StaffLogin() {
+  usePageTitle("Staff sign-in")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")

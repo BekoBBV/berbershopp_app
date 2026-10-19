@@ -32,6 +32,7 @@ import { useBooking } from "../features/booking/useBooking"
 import { ApiError, api } from "../lib/api"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
 import { useLoad } from "../lib/useLoad"
+import { checkBooking, useFieldChecks } from "../lib/validation"
 import type {
   Availability,
   Barber,
@@ -40,6 +41,7 @@ import type {
   ErrorCode,
   Service,
 } from "../lib/types"
+import { usePageTitle } from "../lib/usePageTitle"
 
 const steps = ["Service", "Barber", "Time", "Details"]
 const weekdays: Day[] = [
@@ -184,6 +186,7 @@ function CatalogState({ loading, error }: { loading: boolean; error: string }) {
   return null
 }
 export function ServiceStep() {
+  usePageTitle("Choose a service")
   const { draft, update } = useBooking()
   const navigate = useNavigate()
   const catalog = useCatalog()
@@ -242,6 +245,7 @@ export function ServiceStep() {
   )
 }
 export function BarberStep() {
+  usePageTitle("Choose a barber")
   const { draft, update } = useBooking()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -313,6 +317,7 @@ export function BarberStep() {
   )
 }
 export function TimeStep() {
+  usePageTitle("Pick a time")
   const { draft, update } = useBooking()
   const navigate = useNavigate()
   const catalog = useCatalog()
@@ -424,6 +429,7 @@ export function TimeStep() {
   )
 }
 export function DetailsStep() {
+  usePageTitle("Your details")
   const { draft, update } = useBooking()
   const navigate = useNavigate()
   const catalog = useCatalog()
@@ -433,12 +439,21 @@ export function DetailsStep() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   // Blocks a double click from sending the booking twice before the button re-renders as disabled
   const submitting = useRef(false)
+  const [agreed, setAgreed] = useState(false)
+  const checks = useFieldChecks(
+    {
+      ...checkBooking(draft.customer),
+      ...(agreed ? {} : { policy: "Please tick this box to continue." }),
+    },
+    fieldErrors,
+  )
   if (!draft.serviceId || !draft.barberId || !draft.slot)
     return <Navigate to="/book/time" replace />
   if (catalog.loading || catalog.error)
     return <CatalogState loading={catalog.loading} error={catalog.error} />
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!checks.canSubmit(event.currentTarget)) return
     if (submitting.current) return
     submitting.current = true
     setLoading(true)
@@ -488,32 +503,46 @@ export function DetailsStep() {
         Add your email (optional) and we’ll send your confirmation and booking
         code there too.
       </p>
-      <form className="details-form" onSubmit={submit}>
+      <form
+        className="details-form"
+        noValidate
+        onSubmit={submit}
+        onBlur={checks.onBlur}
+      >
         <div className="form-grid">
           <Input
             label="Full name"
+            name="customerName"
+            autoComplete="name"
             required
+            maxLength={60}
             value={draft.customer.name}
-            error={fieldErrors.customerName}
+            error={checks.errorFor("customerName")}
             onChange={(e) =>
               update({ customer: { ...draft.customer, name: e.target.value } })
             }
           />
           <Input
             label="Phone"
+            name="phone"
             type="tel"
+            autoComplete="tel"
             required
+            maxLength={30}
             value={draft.customer.phone}
-            error={fieldErrors.phone}
+            error={checks.errorFor("phone")}
             onChange={(e) =>
               update({ customer: { ...draft.customer, phone: e.target.value } })
             }
           />
           <Input
             label="Email (optional)"
+            name="email"
             type="email"
+            autoComplete="email"
+            maxLength={120}
             value={draft.customer.email}
-            error={fieldErrors.email}
+            error={checks.errorFor("email")}
             onChange={(e) =>
               update({ customer: { ...draft.customer, email: e.target.value } })
             }
@@ -521,7 +550,9 @@ export function DetailsStep() {
         </div>
         <Textarea
           label="Anything your barber should know?"
+          name="notes"
           maxLength={300}
+          error={checks.errorFor("notes")}
           rows={4}
           value={draft.customer.notes}
           onChange={(e) =>
@@ -530,7 +561,11 @@ export function DetailsStep() {
         />
         <Checkbox
           className="policy-check"
+          name="policy"
           required
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+          aria-invalid={checks.errorFor("policy") ? true : undefined}
           label={
             <span>
               <ShieldCheck /> I understand I can cancel online up to 2 hours
@@ -538,6 +573,9 @@ export function DetailsStep() {
             </span>
           }
         />
+        {checks.errorFor("policy") ? (
+          <small className="field-error">{checks.errorFor("policy")}</small>
+        ) : null}
         {error ? (
           <div className="form-error">
             <p>{error}</p>
@@ -562,6 +600,7 @@ export function DetailsStep() {
   )
 }
 export function Confirmation() {
+  usePageTitle("Booking confirmed")
   const location = useLocation()
   const { reset } = useBooking()
   const [copied, setCopied] = useState(false)

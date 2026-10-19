@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type FocusEvent, type FormEvent } from "react"
 import {
   ArrowRight,
   Clock3,
@@ -24,7 +24,14 @@ import {
 import { ApiError, api } from "../lib/api"
 import { formatMoney, shop } from "../lib/data"
 import { useLoad } from "../lib/useLoad"
+import {
+  checkMessage,
+  checkReview,
+  useFieldChecks,
+  type FieldErrors,
+} from "../lib/validation"
 import type { Barber, Review, Service } from "../lib/types"
+import { usePageTitle } from "../lib/usePageTitle"
 
 const initials = (name: string) =>
   name
@@ -80,13 +87,22 @@ const dayLabel: Record<typeof dayOrder[number], string> = {
 function useFormSubmit(
   path: string,
   toBody: (data: FormData) => Record<string, unknown>,
+  validate: (data: FormData) => FieldErrors,
 ) {
+  const [clientErrors, setClientErrors] = useState<FieldErrors>({})
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState("")
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const checks = useFieldChecks(clientErrors, fieldErrors)
+  // Re-check on every change and when leaving a field, so a fixed field clears at once
+  const recheck = (event: FormEvent<HTMLFormElement>) =>
+    setClientErrors(validate(new FormData(event.currentTarget)))
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const errors = validate(new FormData(event.currentTarget))
+    setClientErrors(errors)
+    if (!checks.canSubmit(event.currentTarget, errors)) return
     if (sending) return
     setSending(true)
     setError("")
@@ -106,10 +122,22 @@ function useFormSubmit(
       setSending(false)
     }
   }
-  return { submit, sending, sent, error, fieldErrors }
+  return {
+    submit,
+    sending,
+    sent,
+    error,
+    errorFor: checks.errorFor,
+    onBlur: (event: FocusEvent<HTMLFormElement>) => {
+      recheck(event)
+      checks.onBlur(event)
+    },
+    onChange: recheck,
+  }
 }
 
 export default function Home() {
+  usePageTitle()
   const servicesLoad = useLoad<Service[]>("/services")
   const barbersLoad = useLoad<Barber[]>("/barbers")
   const reviewsLoad = useLoad<{
@@ -127,16 +155,24 @@ export default function Home() {
     barbersLoad.reload()
     reviewsLoad.reload()
   }
-  const reviewForm = useFormSubmit("/reviews", (data) => ({
-    name: data.get("name"),
-    rating: Number(data.get("rating")),
-    text: data.get("text"),
-  }))
-  const messageForm = useFormSubmit("/messages", (data) => ({
-    name: data.get("name"),
-    contact: data.get("contact"),
-    text: data.get("text"),
-  }))
+  const reviewForm = useFormSubmit(
+    "/reviews",
+    (data) => ({
+      name: data.get("name"),
+      rating: Number(data.get("rating")),
+      text: data.get("text"),
+    }),
+    checkReview,
+  )
+  const messageForm = useFormSubmit(
+    "/messages",
+    (data) => ({
+      name: data.get("name"),
+      contact: data.get("contact"),
+      text: data.get("text"),
+    }),
+    checkMessage,
+  )
   useEffect(() => {
     const id = window.location.hash.slice(1)
     if (id)
@@ -349,7 +385,13 @@ export default function Home() {
                   ))}
                 </div>
               </div>
-              <form className="details-form" onSubmit={reviewForm.submit}>
+              <form
+                className="details-form"
+                noValidate
+                onSubmit={reviewForm.submit}
+                onBlur={reviewForm.onBlur}
+                onChange={reviewForm.onChange}
+              >
                 {reviewForm.sent ? (
                   <div className="success-panel">
                     <Heading level={3}>Thanks!</Heading>
@@ -363,7 +405,7 @@ export default function Home() {
                       label="Name"
                       required
                       maxLength={60}
-                      error={reviewForm.fieldErrors.name}
+                      error={reviewForm.errorFor("name")}
                     />
                     <Input
                       name="rating"
@@ -372,7 +414,7 @@ export default function Home() {
                       min="1"
                       max="5"
                       required
-                      error={reviewForm.fieldErrors.rating}
+                      error={reviewForm.errorFor("rating")}
                     />
                     <Textarea
                       name="text"
@@ -380,6 +422,7 @@ export default function Home() {
                       rows={4}
                       required
                       maxLength={500}
+                      error={reviewForm.errorFor("text")}
                     />
                     {reviewForm.error ? (
                       <p className="form-error">{reviewForm.error}</p>
@@ -464,7 +507,13 @@ export default function Home() {
                   Questions about the shop or your next cut? Send a message.
                 </p>
               </div>
-              <form className="details-form" onSubmit={messageForm.submit}>
+              <form
+                className="details-form"
+                noValidate
+                onSubmit={messageForm.submit}
+                onBlur={messageForm.onBlur}
+                onChange={messageForm.onChange}
+              >
                 {messageForm.sent ? (
                   <div className="success-panel">
                     <Heading level={3}>Message sent</Heading>
@@ -476,14 +525,14 @@ export default function Home() {
                       label="Name"
                       required
                       maxLength={60}
-                      error={messageForm.fieldErrors.name}
+                      error={messageForm.errorFor("name")}
                     />
                     <Input
                       name="contact"
                       label="Email or phone"
                       required
                       maxLength={120}
-                      error={messageForm.fieldErrors.contact}
+                      error={messageForm.errorFor("contact")}
                     />
                     <Textarea
                       name="text"
@@ -491,6 +540,7 @@ export default function Home() {
                       rows={5}
                       required
                       maxLength={1000}
+                      error={messageForm.errorFor("text")}
                     />
                     {messageForm.error ? (
                       <p className="form-error">{messageForm.error}</p>

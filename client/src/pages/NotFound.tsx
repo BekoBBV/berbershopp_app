@@ -1,6 +1,8 @@
 import { AppLink, Heading } from "../components/ui"
+import { usePageTitle } from "../lib/usePageTitle"
 
 export function NotFound() {
+  usePageTitle("Page not found")
   return (
     <main className="result-page">
       <div className="result-card">

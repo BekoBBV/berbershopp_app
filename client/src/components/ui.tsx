@@ -6,6 +6,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react"
+import { useId } from "react"
 import { Link, type LinkProps } from "react-router"
 import { LoaderCircle } from "lucide-react"
 
@@ -77,12 +78,26 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string
 }
 
+/** The error under a field, linked to it so screen readers read it with the field. */
+function FieldError({ id, error }: { id: string; error?: string }) {
+  return error ? (
+    <small className="field-error" id={id}>
+      {error}
+    </small>
+  ) : null
+}
+
 export function Input({ label, error, ...props }: InputProps) {
+  const errorId = useId()
   return (
     <label className="field">
       <span>{label}</span>
-      <input {...props} />
-      {error ? <small className="field-error">{error}</small> : null}
+      <input
+        {...props}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+      />
+      <FieldError id={errorId} error={error} />
     </label>
   )
 }
@@ -105,12 +120,22 @@ export function Select({
 
 export function Textarea({
   label,
+  error,
   ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  label: string
+  error?: string
+}) {
+  const errorId = useId()
   return (
     <label className="field">
       <span>{label}</span>
-      <textarea {...props} />
+      <textarea
+        {...props}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+      />
+      <FieldError id={errorId} error={error} />
     </label>
   )
 }
