@@ -89,7 +89,7 @@ Staff (`/api/staff/*`, JWT required)
 | 3 | ✅ **Frontend public site** — layout, Home, Services, Barbers, Gallery, Booking flow, Manage booking, Contact | Day 3–5 | Customer side working end to end |
 | 4 | ✅ **Staff & admin area** — JWT login (barber / admin roles), own bookings + status, hours & days off, all bookings, services, barbers + logins, reviews/messages, weekly stats, demo logins | Day 5–6 | Owner side working |
 | 5 | ✅ **Extras & polish** — reminder email, hours/booking clash warning, login limits, staff screens split, accessibility, phone pass, page titles, inline form checks | Day 6 | Feature-complete |
-| 6 | **Testing, docs, deploy** — test key flows, README, screenshots, (optional) deploy, presentation notes | Day 7 | Submittable project |
+| 6 | ✅ **Testing, docs, polish** — GitHub Actions CI, frontend unit tests, --reset-demo, one-app mode, prod profile, final README with screenshots, demo script (deploy left out for now) | Day 7 | Submittable project |
 
 ### Figma screens (Phase 1)
 Desktop + mobile: Home · Services & Prices · Barbers · Gallery · Book (4 steps + confirmation) · Manage booking · Contact

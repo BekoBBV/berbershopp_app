@@ -1,6 +1,7 @@
 package com.barbershop.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -88,6 +89,16 @@ class DataSeederTest extends IntegrationTest {
         assertThat(services.findAll()).extracting(ServiceItem::getName).contains("Line-Up").hasSize(5);
         assertThat(barbers.findAll()).hasSize(6).allMatch(Barber::isActive);
         assertThat(users.findByUsername("admin")).isPresent();
+    }
+
+    @Test
+    void resetRefusesToRunWithoutAnAdminPassword() {
+        DataSeeder withoutAdminPassword = new DataSeeder(services, barbers, reviews, users, mongo, passwordEncoder,
+                "admin", "", "");
+        long servicesBefore = services.count();
+        assertThatThrownBy(() -> withoutAdminPassword.run(new DefaultApplicationArguments("--reset-demo")))
+                .hasMessageContaining("app.admin.password");
+        assertThat(services.count()).isEqualTo(servicesBefore); // nothing was deleted
     }
 
     @Test

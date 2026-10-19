@@ -86,6 +86,10 @@ public class DataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (args != null && args.containsOption(RESET_OPTION)) {
+            // The reset also deletes the admin login, so make sure it can be created again first
+            if (adminPassword.isBlank()) {
+                throw new IllegalStateException("--reset-demo needs app.admin.password, otherwise nobody could sign in afterwards");
+            }
             resetDemoData();
         }
         seedDemoDataOnce();
