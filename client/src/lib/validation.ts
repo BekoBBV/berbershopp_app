@@ -1,4 +1,4 @@
-import { useState, type FocusEvent } from "react"
+import { useState, type FocusEvent, type FormEvent } from "react"
 
 /**
  * Form checks that mirror the server's rules, so mistakes show while filling the form
@@ -99,20 +99,29 @@ export const checkLookup = (code: string, phone: string) =>
 export function useFieldChecks(errors: FieldErrors, serverErrors: FieldErrors = {}) {
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [submitted, setSubmitted] = useState(false)
+  // Fields changed since the last submit: their server error (about the old value) is hidden
+  const [edited, setEdited] = useState<Record<string, boolean>>({})
+  const fieldName = (target: EventTarget) =>
+    target instanceof HTMLElement ? target.getAttribute("name") : null
   return {
     errorFor: (field: string): string | undefined =>
-      serverErrors[field] ||
+      (!edited[field] && serverErrors[field]) ||
       (submitted || touched[field] ? errors[field] : undefined),
+    /** Put on the <form>: input events bubble up from every field. */
+    onChange: (event: FormEvent<HTMLFormElement>) => {
+      const name = fieldName(event.target)
+      if (name) setEdited((e) => (e[name] ? e : { ...e, [name]: true }))
+    },
     /** Put on the <form>: blur events bubble up from every field. */
     onBlur: (event: FocusEvent<HTMLFormElement>) => {
       // The field that was left (blur events bubble up to the form)
-      const field: EventTarget = event.target
-      const name = field instanceof HTMLElement ? field.getAttribute("name") : null
+      const name = fieldName(event.target)
       if (name) setTouched((t) => (t[name] ? t : { ...t, [name]: true }))
     },
     /** Call on submit: true if the form may be sent, otherwise focuses the first problem. */
     canSubmit: (form: HTMLFormElement, current: FieldErrors = errors) => {
       setSubmitted(true)
+      setEdited({})
       const first = Object.keys(current)[0]
       if (!first) return true
       form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()

@@ -124,26 +124,34 @@ export const send = (path: string, method: string, body?: unknown) =>
 
 // ---- Bookings (shared by barbers and the admin) ----
 
+/** Asks before cancelling; other status changes need no confirmation. */
+export function confirmStatusChange(booking: StaffBooking, status: BookingStatus) {
+  return (
+    status !== "CANCELLED" ||
+    window.confirm(
+      `Cancel ${booking.customerName || "this booking"} on ${formatDay(booking.date)} at ${booking.time}?` +
+        (booking.email ? " The customer gets an email." : ""),
+    )
+  )
+}
+
+/** Marks a booking Done / No-show / Cancelled as the barber or the admin. */
+export const changeBookingStatus = (
+  booking: StaffBooking,
+  status: BookingStatus,
+  admin: boolean,
+) =>
+  send(`${admin ? "/admin" : "/staff"}/bookings/${booking.id}`, "PATCH", {
+    status,
+  })
+
 export function useBookings(path: string, admin: boolean) {
   const load = useStaffLoad<StaffBooking[]>(path)
   const action = useAction()
   const update = (booking: StaffBooking, status: BookingStatus) => {
-    if (
-      status === "CANCELLED" &&
-      !window.confirm(
-        `Cancel ${booking.customerName || "this booking"} on ${formatDay(booking.date)} at ${booking.time}?` +
-          (booking.email ? " The customer gets an email." : ""),
-      )
-    )
-      return
+    if (!confirmStatusChange(booking, status)) return
     action
-      .run(
-        booking.id + status,
-        () =>
-          send(`${admin ? "/admin" : "/staff"}/bookings/${booking.id}`, "PATCH", {
-            status,
-          }),
-      )
+      .run(booking.id + status, () => changeBookingStatus(booking, status, admin))
       .then((ok) => ok && load.reload())
   }
   return { ...load, bookings: load.data || [], update, action }

@@ -100,7 +100,7 @@ public class AvailabilityService {
             // One slot after another from the start of the shift, as long as the slot ends by closing time
             for (int m = openMin; m + slotMin <= closeMin; m += slotMin) {
                 Instant start = toInstant(date, LocalTime.ofSecondOfDay(m * 60L));
-                if (!start.isBefore(earliest) && !taken.contains(start)) {
+                if (!start.isBefore(earliest) && !overlapsTaken(start, taken)) {
                     free.add(start);
                 }
             }
@@ -111,6 +111,20 @@ public class AvailabilityService {
     public boolean isFree(Barber barber, Instant start) {
         LocalDate date = start.atZone(rules.timezone()).toLocalDate();
         return freeStarts(barber, date).contains(start);
+    }
+
+    /**
+     * True if a slot starting at {@code start} overlaps a taken slot. Hours are kept on the slot grid,
+     * so normally this is an exact match; comparing ranges also covers bookings made under old hours.
+     */
+    private boolean overlapsTaken(Instant start, Set<Instant> taken) {
+        Instant end = start.plus(rules.slotLength());
+        for (Instant t : taken) {
+            if (start.isBefore(t.plus(rules.slotLength())) && t.isBefore(end)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** True if [start, end) lies inside the barber's working hours that day (date exceptions included). */

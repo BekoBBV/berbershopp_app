@@ -23,6 +23,7 @@ import com.barbershop.dto.AdminServiceDto;
 import com.barbershop.dto.BarberLoginRequest;
 import com.barbershop.dto.BarberRequest;
 import com.barbershop.dto.ServiceRequest;
+import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
 import com.barbershop.model.Barber;
@@ -118,9 +119,12 @@ public class AdminCatalogService {
         Map<String, String> usernames = users.findAll().stream()
                 .filter(u -> u.getBarberId() != null)
                 .collect(Collectors.toMap(User::getBarberId, User::getUsername, (a, b) -> a));
-        return barbers.findAll().stream()
+        List<Barber> all = barbers.findAll();
+        Map<String, List<StaffBookingDto>> conflicts = schedules.conflicts(all);
+        return all.stream()
                 .sorted(Comparator.comparingInt(Barber::getSortOrder))
-                .map(b -> toDto(b, usernames.get(b.getId())))
+                .map(b -> AdminBarberDto.from(b, schedules.upcoming(b.getExceptions()), usernames.get(b.getId()),
+                        conflicts.getOrDefault(b.getId(), List.of())))
                 .toList();
     }
 
@@ -195,7 +199,7 @@ public class AdminCatalogService {
         barber.setBio(trimToEmpty(r.bio()));
         barber.setPhotoUrl(r.photoUrl() == null || r.photoUrl().isBlank() ? null : r.photoUrl().trim());
         barber.setAccent(r.accent());
-        barber.setWeeklyHours(ScheduleService.cleanWeeklyHours(r.weeklyHours()));
+        barber.setWeeklyHours(schedules.cleanWeeklyHours(r.weeklyHours()));
         barber.setExceptions(new ArrayList<>(schedules.cleanExceptions(r.exceptions())));
         if (r.active() != null) {
             barber.setActive(r.active());

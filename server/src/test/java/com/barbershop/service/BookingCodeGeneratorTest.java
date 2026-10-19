@@ -31,5 +31,7 @@ class BookingCodeGeneratorTest {
     void normalizesWhatCustomersType() {
         assertThat(BookingCodeGenerator.normalize(" fs-7k3qxm ")).isEqualTo("FS-7K3QXM");
         assertThat(BookingCodeGenerator.normalize("7K3QXM")).isEqualTo("FS-7K3QXM");
+        assertThat(BookingCodeGenerator.normalize("fs7k3qxm")).isEqualTo("FS-7K3QXM"); // without the dash
+        assertThat(BookingCodeGenerator.normalize("FSAB12")).isEqualTo("FS-FSAB12"); // a code that starts with FS
     }
 }

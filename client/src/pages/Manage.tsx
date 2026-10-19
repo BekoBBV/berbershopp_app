@@ -182,7 +182,12 @@ export function CancellationLookup() {
           start with FS- and aren’t case-sensitive. Online cancellation is free
           until 2 hours before the appointment.
         </p>
-        <form noValidate onSubmit={lookup} onBlur={checks.onBlur}>
+        <form
+          noValidate
+          onSubmit={lookup}
+          onBlur={checks.onBlur}
+          onChange={checks.onChange}
+        >
           <Input
             label="Booking code"
             name="code"

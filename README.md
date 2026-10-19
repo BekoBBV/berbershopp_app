@@ -17,6 +17,7 @@ Customers book online **without an account**; barbers and the owner manage every
 - **Barbers** see their own bookings with the customer's contact details, mark them *Done* / *No-show* once they have started (finished ones show *Awaiting status*), cancel at any time (the customer gets an email), and set their weekly hours and one-off days off
 - **Admin** sees every booking, weekly stats (bookings, no-shows, revenue from completed appointments, busiest barber), and manages services (hide / show), barbers (add, edit, deactivate — refused while they still have upcoming bookings), barber logins, reviews (approve / hide / delete) and contact messages
 - Logins last 12 hours. 5 wrong passwords block a username for 5 minutes, and 10 failed sign-ins block a visitor for 15 minutes
+- Working hours start on the full hour, so bookings always line up with them; available times never overlap a booking
 - Changing hours never cancels bookings: upcoming bookings outside the new hours are listed as a warning until they are handled
 
 **Polish**
@@ -97,7 +98,7 @@ cd server
 ./mvnw test
 ```
 
-101 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+103 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 ## Project structure
 

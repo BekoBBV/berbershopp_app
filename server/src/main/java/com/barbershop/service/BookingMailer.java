@@ -69,9 +69,12 @@ public class BookingMailer {
                 shop.address(), rules.cancelCutoff().toHours(), shop.websiteUrl(), shop.name(), shop.phone()));
     }
 
-    @Async
-    public void bookingReminder(BookingDto booking, String email) {
-        send(email, "Reminder: " + shop.name() + " on " + DATE.format(booking.date()) + " at " + booking.time(), """
+    /**
+     * Sends the reminder right away (the reminder job already runs in the background) and returns
+     * false if the mail server refused it, so the job can try again later.
+     */
+    public boolean sendReminder(BookingDto booking, String email) {
+        return send(email, "Reminder: " + shop.name() + " on " + DATE.format(booking.date()) + " at " + booking.time(), """
                 Hi %s,
 
                 A quick reminder of your appointment:
@@ -112,11 +115,12 @@ public class BookingMailer {
         return plain.scale() <= 0 ? plain.toPlainString() : amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private void send(String to, String subject, String text) {
+    /** @return false only if the mail server failed; "not configured" counts as done (nothing to retry) */
+    private boolean send(String to, String subject, String text) {
         JavaMailSender mail = sender.getIfAvailable();
         if (mail == null) {
             log.info("Mail not configured, skipped email \"{}\"", subject);
-            return;
+            return true;
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
@@ -126,8 +130,10 @@ public class BookingMailer {
         try {
             mail.send(message);
             log.info("Sent email \"{}\"", subject);
+            return true;
         } catch (MailException e) {
             log.warn("Could not send email \"{}\": {}", subject, e.getMessage());
+            return false;
         }
     }
 }

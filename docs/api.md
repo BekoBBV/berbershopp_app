@@ -86,7 +86,7 @@ Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/adm
 | `GET /staff/bookings` | `?from&to&status` (default: last 7 days to 30 days ahead) | `StaffBooking[]`, earliest first |
 | `PATCH /staff/bookings/{id}` | `{ status: "DONE" \| "NO_SHOW" \| "CANCELLED" }` | `StaffBooking` |
 | `GET /staff/schedule` | | `{ weeklyHours, exceptions, conflicts: StaffBooking[] }` (upcoming exceptions only) |
-| `PUT /staff/schedule` | `{ weeklyHours, exceptions }` | same as GET (sorted; past dates dropped) |
+| `PUT /staff/schedule` | `{ weeklyHours, exceptions }` | same as GET (sorted; past dates dropped). Start times must be on the full hour |
 
 `conflicts` lists upcoming booked appointments that fall outside the hours, e.g. after adding a day off. The hours are saved anyway; the bookings stay until someone cancels them.
 

@@ -26,12 +26,19 @@ public class BookingCodeGenerator {
         return code.toString();
     }
 
-    /** Accepts what a customer types ("fs-7k3qxm", "7K3QXM ") and returns the stored form. */
+    /** Accepts what a customer types ("fs-7k3qxm", "FS7K3QXM", "7K3QXM ") and returns the stored form. */
     public static String normalize(String input) {
         if (input == null) {
             return "";
         }
         String code = input.trim().toUpperCase().replace(" ", "");
-        return code.startsWith(PREFIX) ? code : PREFIX + code;
+        if (code.startsWith(PREFIX)) {
+            return code;
+        }
+        String bare = PREFIX.replace("-", "");
+        if (code.startsWith(bare) && code.length() == bare.length() + LENGTH) {
+            return PREFIX + code.substring(bare.length()); // typed without the dash
+        }
+        return PREFIX + code;
     }
 }

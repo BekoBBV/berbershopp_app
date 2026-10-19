@@ -321,6 +321,14 @@ export function BarberStep() {
     </BookingShell>
   )
 }
+/** "Tuesday 20 October", for the spoken labels of the time buttons */
+const spokenDay = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+})
+
 export function TimeStep() {
   usePageTitle("Pick a time")
   const { draft, update } = useBooking()
@@ -405,12 +413,7 @@ export function TimeStep() {
                         draft.slot?.startsAt === slot.startsAt ? "selected" : ""
                       }
                       aria-pressed={draft.slot?.startsAt === slot.startsAt}
-                      aria-label={`${slot.time} on ${new Intl.DateTimeFormat("en-GB", {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                        timeZone: "UTC",
-                      }).format(new Date(`${day.date}T12:00:00Z`))}`}
+                      aria-label={`${slot.time} on ${spokenDay.format(new Date(`${day.date}T12:00:00Z`))}`}
                       onClick={() =>
                         update({ slot: { ...slot, date: day.date } })
                       }
@@ -521,6 +524,7 @@ export function DetailsStep() {
         noValidate
         onSubmit={submit}
         onBlur={checks.onBlur}
+        onChange={checks.onChange}
       >
         <div className="form-grid">
           <Input

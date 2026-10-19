@@ -247,6 +247,9 @@ class StaffApiTest extends ApiTest {
                 "{\"weeklyHours\":[{\"day\":\"TUESDAY\",\"start\":\"18:00\",\"end\":\"10:00\"}],\"exceptions\":[]}",
                 "{\"weeklyHours\":[{\"day\":\"TUESDAY\",\"start\":\"10:00\",\"end\":\"12:00\"},{\"day\":\"TUESDAY\",\"start\":\"13:00\",\"end\":\"15:00\"}],\"exceptions\":[]}",
                 "{\"weeklyHours\":[],\"exceptions\":[{\"date\":\"%s\",\"closed\":false,\"start\":null,\"end\":null}]}".formatted(TUESDAY),
+                // Start times must stay on the full hour, so bookings always line up with the hours
+                "{\"weeklyHours\":[{\"day\":\"TUESDAY\",\"start\":\"10:30\",\"end\":\"18:00\"}],\"exceptions\":[]}",
+                "{\"weeklyHours\":[],\"exceptions\":[{\"date\":\"%s\",\"closed\":false,\"start\":\"09:15\",\"end\":\"12:00\"}]}".formatted(TUESDAY),
                 "{\"weeklyHours\":[]}",
         };
         for (String body : bad) {

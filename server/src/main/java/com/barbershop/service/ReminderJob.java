@@ -24,7 +24,8 @@ import com.barbershop.repository.BarberRepository;
  * with the booking code and the cancel link, so fewer chairs stay empty.
  *
  * Only booked appointments with an email get one, and only once ({@code reminderSentAt}). Bookings
- * made less than 24 h ahead are skipped: their confirmation email is still fresh.
+ * made less than 24 h ahead are skipped: their confirmation email is still fresh. If the mail
+ * server fails, the booking is released again and the next run (10 minutes later) retries.
  */
 @Component
 public class ReminderJob {
@@ -72,14 +73,23 @@ public class ReminderJob {
                 continue; // booked less than a day ahead
             }
             // Claim it first, so a reminder is never sent twice
-            boolean claimed = mongo.updateFirst(
-                    Query.query(Criteria.where("_id").is(booking.getId()).and("reminderSentAt").is(null)),
-                    new Update().set("reminderSentAt", now), Booking.class).getModifiedCount() == 1;
-            if (claimed) {
-                mailer.bookingReminder(
-                        bookingService.toDto(booking, barbers.findById(booking.getBarberId()).orElse(null)),
-                        booking.getEmail());
+            Query unclaimed = Query.query(Criteria.where("_id").is(booking.getId())
+                    .and("status").is(BookingStatus.BOOKED)
+                    .and("reminderSentAt").is(null));
+            boolean claimed = mongo.updateFirst(unclaimed, new Update().set("reminderSentAt", now), Booking.class)
+                    .getModifiedCount() == 1;
+            if (!claimed) {
+                continue;
+            }
+            boolean delivered = mailer.sendReminder(
+                    bookingService.toDto(booking, barbers.findById(booking.getBarberId()).orElse(null)),
+                    booking.getEmail());
+            if (delivered) {
                 sent++;
+            } else {
+                // Release it so the next run tries again
+                mongo.updateFirst(Query.query(Criteria.where("_id").is(booking.getId())),
+                        new Update().unset("reminderSentAt"), Booking.class);
             }
         }
         return sent;

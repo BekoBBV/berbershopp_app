@@ -4,8 +4,8 @@ import { AppLink, Button, Eyebrow, Heading } from "../../components/ui"
 import { api } from "../../lib/api"
 import type { DayException, StaffBooking, WorkingHours } from "../../lib/types"
 import {
-  formatDay,
-  send,
+  changeBookingStatus,
+  confirmStatusChange,
   token,
   useAction,
   useBookings,
@@ -137,15 +137,10 @@ export function StaffHours() {
             bookings={schedule.conflicts}
             busy={cancel.busy}
             update={(booking, status) => {
-              if (
-                !window.confirm(
-                  `Cancel ${booking.customerName || "this booking"} on ${formatDay(booking.date)} at ${booking.time}?`,
-                )
-              )
-                return
+              if (!confirmStatusChange(booking, status)) return
               cancel
                 .run(booking.id + status, async () => {
-                  await send(`/staff/bookings/${booking.id}`, "PATCH", { status })
+                  await changeBookingStatus(booking, status, false)
                   // Refresh only the warning, so unsaved changes to the hours are kept
                   const fresh = await api<Schedule>("/staff/schedule", { token: token() })
                   setSchedule((current) => ({

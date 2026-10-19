@@ -48,6 +48,17 @@ class AvailabilityServiceTest extends IntegrationTest {
     }
 
     @Test
+    void timesOverlappingABookingAreNeverOffered() {
+        book("Nia", "11:00"); // 11:00–12:00, made under the usual full-hour hours
+        // Hours that start at half past (only possible in data saved before hours had to be on the hour)
+        Barber nia = barber("Nia");
+        nia.getExceptions().add(DayException.customHours(TUESDAY, LocalTime.of(10, 30), LocalTime.of(13, 30), "Late start"));
+        barbers.save(nia);
+        // 10:30 and 11:30 would overlap the 11:00 booking
+        assertThat(availability.freeStarts(nia, TUESDAY)).containsExactly(at(TUESDAY, "12:30"));
+    }
+
+    @Test
     void dayOffExceptionClosesTheDay() {
         Barber nia = barber("Nia");
         nia.getExceptions().add(DayException.dayOff(TUESDAY, "Holiday"));

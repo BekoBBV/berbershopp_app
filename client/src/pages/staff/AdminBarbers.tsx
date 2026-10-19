@@ -59,8 +59,8 @@ export function AdminBarbers() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const action = useAction()
-  // Bookings outside the hours just saved (shown under the form)
-  const [conflicts, setConflicts] = useState<StaffBooking[]>([])
+  // Bookings outside the hours of the barber just saved (shown under the form until the next edit)
+  const [saved, setSaved] = useState<{ name: string; conflicts: StaffBooking[] } | null>(null)
   const login = useAction()
   const fieldError = action.fieldErrors
   // Bring the login form into view when it opens below the barber form
@@ -72,11 +72,11 @@ export function AdminBarbers() {
   }, [loginFor])
   async function save(event: FormEvent) {
     event.preventDefault()
-    setConflicts([])
+    setSaved(null)
     const ok = await action.run(
       "save",
       async () => {
-        const saved = await api<AdminBarber>(
+        const result = await api<AdminBarber>(
           editing ? `/admin/barbers/${editing}` : "/admin/barbers",
           {
             method: editing ? "PUT" : "POST",
@@ -84,7 +84,7 @@ export function AdminBarbers() {
             body: JSON.stringify(draft),
           },
         )
-        setConflicts(saved.conflicts)
+        setSaved({ name: result.name, conflicts: result.conflicts })
       },
       editing
         ? "Barber saved."
@@ -193,7 +193,8 @@ export function AdminBarbers() {
         />
         <Feedback error={action.error} notice={action.notice} />
         <ConflictWarning
-          conflicts={conflicts}
+          conflicts={saved?.conflicts ?? []}
+          barberName={saved?.name}
           hint="They are still booked. Cancel them under All bookings if the barber can't take them."
         />
         <div className="row-actions">
@@ -208,6 +209,7 @@ export function AdminBarbers() {
                 setEditing("")
                 setDraft(emptyBarber)
                 action.clear()
+                setSaved(null)
               }}
             >
               Cancel edit
@@ -292,6 +294,7 @@ export function AdminBarbers() {
                     setEditing(item.id)
                     setDraft(toDraft(item))
                     action.clear()
+                    setSaved(null)
                     window.scrollTo({ top: 0, behavior: "smooth" })
                   }}
                 >

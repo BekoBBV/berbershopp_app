@@ -3,11 +3,14 @@ package com.barbershop.service;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +25,7 @@ import com.barbershop.config.BookingRules;
 import com.barbershop.dto.ScheduleDto;
 import com.barbershop.dto.ScheduleResponse;
 import com.barbershop.dto.StaffBookingDto;
+import com.barbershop.model.Booking;
 import com.barbershop.model.BookingStatus;
 import com.barbershop.repository.BookingRepository;
 import com.barbershop.error.ApiException;
@@ -68,11 +72,18 @@ public class ScheduleService {
 
     /** Upcoming bookings of this barber that fall outside their current hours. */
     public List<StaffBookingDto> conflicts(Barber barber) {
-        return bookings.findByBarberIdAndStatusAndStartsAtAfterOrderByStartsAtAsc(barber.getId(), BookingStatus.BOOKED, clock.instant())
+        return conflicts(List.of(barber)).getOrDefault(barber.getId(), List.of());
+    }
+
+    /** The same for several barbers with one database query, by barber id. */
+    public Map<String, List<StaffBookingDto>> conflicts(List<Barber> barberList) {
+        Map<String, Barber> byId = barberList.stream().collect(Collectors.toMap(Barber::getId, b -> b));
+        return bookings.findByBarberIdInAndStatusAndStartsAtAfterOrderByStartsAtAsc(byId.keySet(), BookingStatus.BOOKED,
+                        clock.instant())
                 .stream()
-                .filter(b -> !availability.withinWorkingHours(barber, b.getStartsAt(), b.getEndsAt()))
-                .map(b -> staffBookings.toDto(b, barber))
-                .toList();
+                .filter(b -> !availability.withinWorkingHours(byId.get(b.getBarberId()), b.getStartsAt(), b.getEndsAt()))
+                .collect(Collectors.groupingBy(Booking::getBarberId,
+                        Collectors.mapping(b -> staffBookings.toDto(b, byId.get(b.getBarberId())), Collectors.toList())));
     }
 
     public ScheduleResponse update(String barberId, ScheduleDto schedule) {
@@ -92,8 +103,11 @@ public class ScheduleService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BARBER_NOT_FOUND, "Barber not found"));
     }
 
-    /** Checks weekly hours: one entry per working day, start before end. Sorted Monday to Sunday. */
-    public static List<WorkingHours> cleanWeeklyHours(List<WorkingHours> hours) {
+    /**
+     * Checks weekly hours: one entry per working day, start before end, start on the slot grid.
+     * Sorted Monday to Sunday.
+     */
+    public List<WorkingHours> cleanWeeklyHours(List<WorkingHours> hours) {
         if (hours == null) {
             return new ArrayList<>();
         }
@@ -105,6 +119,7 @@ public class ScheduleService {
             if (!h.start().isBefore(h.end())) {
                 throw invalid("On " + dayName(h.day()) + " the start time must be before the end time");
             }
+            requireOnSlotGrid(h.start(), "On " + dayName(h.day()));
             if (!seen.add(h.day())) {
                 throw invalid(dayName(h.day()) + " is listed twice");
             }
@@ -141,6 +156,7 @@ public class ScheduleService {
                 if (e.start() == null || e.end() == null || !e.start().isBefore(e.end())) {
                     throw invalid("Custom hours on " + e.date() + " need a start time before the end time");
                 }
+                requireOnSlotGrid(e.start(), "On " + e.date());
                 cleaned.add(DayException.customHours(e.date(), e.start(), e.end(), note));
             }
         }
@@ -154,6 +170,20 @@ public class ScheduleService {
                 .filter(e -> !e.date().isBefore(today))
                 .sorted(Comparator.comparing(DayException::date))
                 .toList();
+    }
+
+    /**
+     * Appointments start every slot length from the start time. Keeping every start time on the same
+     * grid (the full hour for 60-minute slots) means existing bookings always line up with new hours,
+     * so changing hours can never open a time that overlaps a booking.
+     */
+    private void requireOnSlotGrid(LocalTime start, String where) {
+        long slotMinutes = rules.slotLength().toMinutes();
+        if ((start.toSecondOfDay() / 60) % slotMinutes != 0 || start.getSecond() != 0) {
+            throw invalid(where + " the start time must be "
+                    + (slotMinutes == 60 ? "on the full hour (e.g. 10:00)" : "a multiple of " + slotMinutes + " minutes")
+                    + ", so appointments line up");
+        }
     }
 
     private static String dayName(DayOfWeek day) {

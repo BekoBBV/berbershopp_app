@@ -132,7 +132,10 @@ function useFormSubmit(
       recheck(event)
       checks.onBlur(event)
     },
-    onChange: recheck,
+    onChange: (event: FormEvent<HTMLFormElement>) => {
+      recheck(event)
+      checks.onChange(event)
+    },
   }
 }
 

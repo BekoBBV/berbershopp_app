@@ -176,6 +176,10 @@ export function ScheduleEditor({
   }
   return (
     <>
+      <p>
+        Start times are on the full hour, so every 60-minute appointment
+        lines up with your hours.
+      </p>
       <div className="hours-panel">
         {allDays.map((day) => {
           const item = weeklyHours.find((hours) => hours.day === day)
@@ -201,6 +205,7 @@ export function ScheduleEditor({
                 <div>
                   <TimeInput
                     aria-label={`${dayNames[day]} start`}
+                    step={3600}
                     value={item.start}
                     onChange={(e) =>
                       patchDay(day, { ...item, start: e.target.value })
@@ -253,6 +258,7 @@ export function ScheduleEditor({
               <div className="exception-times">
                 <TimeInput
                   aria-label="Exception start"
+                  step={3600}
                   value={draft.start || "10:00"}
                   onChange={(e) => setDraft({ ...draft, start: e.target.value })}
                 />
@@ -317,14 +323,18 @@ export function ScheduleEditor({
 export function ConflictWarning({
   conflicts,
   hint,
+  barberName,
 }: {
   conflicts: StaffBooking[]
   hint: string
+  /** Shown in the heading when it isn't obvious whose hours these are (admin pages) */
+  barberName?: string
 }) {
   if (!conflicts.length) return null
   return (
     <div className="notice" role="status">
       <strong>
+        {barberName ? `${barberName}: ` : ""}
         {plural(conflicts.length, "booking")} outside these hours
       </strong>
       <ul>

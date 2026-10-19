@@ -3,6 +3,7 @@ package com.barbershop.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -46,6 +48,20 @@ class ReminderJobTest extends ApiTest {
 
         clock.advance(Duration.ofMinutes(10));
         assertThat(reminders.sendDueReminders()).isZero(); // never twice
+    }
+
+    @Test
+    void aFailedReminderIsTriedAgainNextRun() {
+        Booking booking = booking("Nia", TUESDAY, "10:00", BookingStatus.BOOKED);
+        clock.set(at(MONDAY, "10:30"));
+        doThrow(new MailSendException("SMTP down")).doNothing().when(mailSender).send(any(SimpleMailMessage.class));
+
+        assertThat(reminders.sendDueReminders()).isZero();
+        assertThat(bookings.findById(booking.getId()).orElseThrow().getReminderSentAt()).isNull();
+
+        clock.advance(Duration.ofMinutes(10));
+        assertThat(reminders.sendDueReminders()).isEqualTo(1);
+        assertThat(bookings.findById(booking.getId()).orElseThrow().getReminderSentAt()).isNotNull();
     }
 
     @Test
