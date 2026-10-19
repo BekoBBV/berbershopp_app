@@ -3,6 +3,20 @@
 University project: a full-stack website for **Fade Street**, a (fictional) barbershop in Kapana, Plovdiv.
 Customers book online **without an account**; barbers and the owner manage everything in a staff area.
 
+| Home | Booking: pick a time |
+|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Booking, step 3](docs/screenshots/booking-time.png) |
+| **Barber: today / upcoming** | **Admin: shop overview** |
+| ![Barber dashboard](docs/screenshots/barber-dashboard.png) | ![Admin overview](docs/screenshots/admin-overview.png) |
+
+<details>
+<summary>More screenshots: phone, staff sign-in, all bookings</summary>
+
+<img src="docs/screenshots/home-mobile.png" alt="Home page on a phone" width="260"> <img src="docs/screenshots/staff-login.png" alt="Staff sign-in" width="560">
+
+![All bookings (admin)](docs/screenshots/admin-bookings.png)
+</details>
+
 ## Features
 
 **Customers**
@@ -37,10 +51,47 @@ Customers book online **without an account**; barbers and the owner manage every
 | Part | Technology |
 |---|---|
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, React Router (`client/`) |
-| Backend | Java Spring Boot 4.1 (Web MVC, Data MongoDB, Security, Validation, Mail) (`server/`) |
+| Backend | Java Spring Boot 4.1 (Web MVC, Data MongoDB, Security + JWT, Validation, Mail, Scheduling) (`server/`) |
 | Database | MongoDB Atlas |
-| Design | Figma Make prototype (*Fade Street*) |
-| API docs | Swagger UI (springdoc-openapi) |
+| Design | Figma Make prototype, then a full [Figma design file](https://www.figma.com/design/16UqZVoo4Ju8Sp5sACBgen) (desktop + mobile, clickable) |
+| API docs | Swagger UI (springdoc-openapi) and [docs/api.md](docs/api.md) |
+| Tests & CI | JUnit + Spring Boot Test, Vitest, GitHub Actions |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    Site["React site<br/>public pages + staff area"]
+  end
+  subgraph Server["Spring Boot (port 8080)"]
+    API["REST API /api/**<br/>public · /staff (barber) · /admin"]
+    Sec["Security: JWT login,<br/>roles, rate limits"]
+    Jobs["Scheduled jobs:<br/>reminders · privacy clean-up"]
+  end
+  DB[("MongoDB Atlas")]
+  Mail["SMTP (e.g. Mailtrap)"]
+  Site -- "JSON over HTTP(S)" --> Sec --> API
+  API --> DB
+  Jobs --> DB
+  API -- "confirmation / cancellation" --> Mail
+  Jobs -- "reminder 24 h before" --> Mail
+```
+
+In development Vite serves the site on port 5173 and forwards `/api` to Spring Boot; in the one-app mode Spring Boot serves both.
+
+**Data (MongoDB collections)**
+
+| Collection | Holds | Links |
+|---|---|---|
+| `services` | name, description, price, card label/colour, order, active | |
+| `barbers` | profile, accent colour, weekly hours, date exceptions (days off), active | |
+| `bookings` | code, service + price at booking time, barber, start/end, status, customer details (wiped after 24 h), reminder sent | → `services`, `barbers` |
+| `users` | staff logins: username, BCrypt password hash, role (ADMIN / BARBER), active | → `barbers` (one login per barber) |
+| `reviews` | name, 1–5 stars, text, approved, date | |
+| `messages` | contact form: name, email or phone, text, read, date (deleted after 90 days) | |
+
+Double booking is impossible at database level: a unique index on *(barber, time slot)* only covers active bookings, so two simultaneous clicks on the same slot can never both succeed.
 
 ## Run it locally
 
@@ -90,6 +141,17 @@ npm run dev
 Open **http://localhost:5173**. The API runs on http://localhost:8080 (Vite forwards `/api` to it), with interactive docs at **http://localhost:8080/swagger-ui.html**.
 
 On the first start the server fills an empty database with the demo services, barbers, hours and reviews, and creates the `admin` login (plus the demo barber logins if `app.demo.barber-password` is set). Staff sign in at **http://localhost:5173/staff/login**. In Swagger, sign in with `POST /api/auth/login` and paste the token under *Authorize* to try the staff endpoints.
+
+### Sign in to the staff area
+
+Go to **/staff/login** (or the *Staff* link in the menu):
+
+| Who | Username | Password |
+|---|---|---|
+| Admin (owner) | `admin` | `app.admin.password` from `secrets.properties` |
+| Barbers (demo) | `jax`, `melo`, `sol`, `nia`, `cruz`, `rook` | `app.demo.barber-password` from `secrets.properties` |
+
+The admin can also create or reset a barber's login under *Barbers*.
 
 ### Or run it as one app
 

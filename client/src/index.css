@@ -380,3 +380,8 @@ p { color: #b9bbb5; line-height: 1.65; }
 .skip-link { position: fixed; top: 10px; left: 10px; z-index: 100; padding: 10px 16px; background: var(--paper); color: var(--ink); font-weight: 700; transform: translateY(-160%); transition: transform .15s ease; }
 .skip-link:focus { transform: translateY(0); }
 h1[tabindex="-1"]:focus { outline: none; }
+
+/* Space between the sections of a staff page ("Awaiting status", "Up next", "Per barber"...) */
+.dashboard-content > h2 { margin: 44px 0 14px; }
+.dashboard-content > h2 + p { margin: -6px 0 14px; color: var(--muted); }
+.dashboard-content > .notice { margin: 16px 0; }
