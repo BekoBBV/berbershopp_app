@@ -212,6 +212,7 @@ server/
   service/              booking logic: availability, bookings, emails, privacy jobs, staff login, schedules, stats
   model/ repository/    MongoDB documents and data access
 docs/api.md             the API reference (every endpoint, type and error code)
+docs/presentation.md    demo script, talking points and likely questions
 docs/figma-make-prompt  the prompt the Figma Make design was built from (kept as a record)
 PLAN.md                 working plan, phases and decisions log
 ```
