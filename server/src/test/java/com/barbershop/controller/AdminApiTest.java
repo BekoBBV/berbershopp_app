@@ -245,6 +245,25 @@ class AdminApiTest extends ApiTest {
     }
 
     @Test
+    void adminSeesBookingsOutsideABarbersHours() throws Exception {
+        booking("Sol", TUESDAY, "12:00", BookingStatus.BOOKED);
+        call(get("/api/admin/barbers"))
+                .andExpect(jsonPath("$[?(@.name == 'Sol Reyes')].conflicts.length()").value(0));
+
+        Barber sol = barber("Sol");
+        String json = barberJson("Sol Reyes", "").replace("\"exceptions\":[]",
+                "\"exceptions\":[{\"date\":\"%s\",\"closed\":true}]".formatted(TUESDAY));
+        try {
+            send(put("/api/admin/barbers/" + sol.getId()), json)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.conflicts.length()").value(1))
+                    .andExpect(jsonPath("$.conflicts[0].time").value("12:00"));
+        } finally {
+            barbers.save(sol); // restore the seeded profile and hours
+        }
+    }
+
+    @Test
     void invalidBarbersAreRejected() throws Exception {
         send(post("/api/admin/barbers"), """
                 {"name":"X","accent":"pink","photoUrl":"javascript:alert(1)","weeklyHours":[],"exceptions":[]}

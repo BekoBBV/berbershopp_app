@@ -157,6 +157,7 @@ public class DataSeeder implements ApplicationRunner {
             log.warn("app.demo.barber-password is shorter than 8 characters; no demo barber logins created");
             return;
         }
+        log.warn("Demo barber logins are enabled (app.demo.barber-password). Remove that setting before real use.");
         for (Barber barber : barbers.findAll()) {
             String username = AuthService.normalize(barber.getName().split(" ")[0]);
             if (users.findByBarberId(barber.getId()).isPresent() || users.findByUsername(username).isPresent()) {

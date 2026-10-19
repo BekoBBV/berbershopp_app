@@ -59,7 +59,7 @@ class AuthApiTest extends ApiTest {
     }
 
     @Test
-    void fiveWrongPasswordsBlockTheUsernameFor15Minutes() throws Exception {
+    void fiveWrongPasswordsBlockTheUsernameFor5Minutes() throws Exception {
         createBarberLogin("test-rook", "Rook");
         for (int i = 0; i < 5; i++) {
             login("test-rook", "wrong-password").andExpect(status().isUnauthorized());
@@ -69,8 +69,31 @@ class AuthApiTest extends ApiTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
 
-        clock.advance(Duration.ofMinutes(16));
+        // The block is per username, not per device: someone else is refused too...
+        loginFrom("10.9.9.9", "test-rook", "barber-password").andExpect(status().isTooManyRequests());
+        // ...but only for 5 minutes
+        clock.advance(Duration.ofMinutes(4));
+        login("test-rook", "barber-password").andExpect(status().isTooManyRequests());
+        clock.advance(Duration.ofMinutes(2));
         login("test-rook", "barber-password").andExpect(status().isOk());
+    }
+
+    @Test
+    void tenFailedSignInsFromOneDeviceBlockItFor15Minutes() throws Exception {
+        createBarberLogin("test-jax", "Jax");
+        // Trying one password on many usernames (never 5 on the same one)
+        for (int i = 0; i < 10; i++) {
+            login("test-guess-" + (i % 3), "wrong-password").andExpect(status().isUnauthorized());
+        }
+        login("test-jax", "barber-password")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"))
+                .andExpect(jsonPath("$.detail").value("Too many failed sign-ins from this device. Please wait 15 minutes and try again."));
+        // Other devices can still sign in
+        loginFrom("10.9.9.8", "test-jax", "barber-password").andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(16));
+        login("test-jax", "barber-password").andExpect(status().isOk());
     }
 
     @Test

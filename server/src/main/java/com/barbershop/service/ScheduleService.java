@@ -20,6 +20,10 @@ import org.springframework.stereotype.Service;
 
 import com.barbershop.config.BookingRules;
 import com.barbershop.dto.ScheduleDto;
+import com.barbershop.dto.ScheduleResponse;
+import com.barbershop.dto.StaffBookingDto;
+import com.barbershop.model.BookingStatus;
+import com.barbershop.repository.BookingRepository;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
 import com.barbershop.model.Barber;
@@ -29,7 +33,8 @@ import com.barbershop.repository.BarberRepository;
 
 /**
  * A barber's working hours and date exceptions. Changing them never touches bookings
- * that already exist; it only changes which times can be booked from now on.
+ * that already exist; it only changes which times can be booked from now on. Upcoming bookings
+ * that no longer fit are reported as conflicts, so the barber or admin can decide what to do.
  */
 @Service
 public class ScheduleService {
@@ -41,20 +46,36 @@ public class ScheduleService {
     private final BookingRules rules;
     private final Clock clock;
     private final MongoTemplate mongo;
+    private final BookingRepository bookings;
+    private final AvailabilityService availability;
+    private final StaffBookingService staffBookings;
 
-    public ScheduleService(BarberRepository barbers, BookingRules rules, Clock clock, MongoTemplate mongo) {
+    public ScheduleService(BarberRepository barbers, BookingRules rules, Clock clock, MongoTemplate mongo,
+            BookingRepository bookings, AvailabilityService availability, StaffBookingService staffBookings) {
         this.barbers = barbers;
         this.mongo = mongo;
+        this.bookings = bookings;
+        this.availability = availability;
+        this.staffBookings = staffBookings;
         this.rules = rules;
         this.clock = clock;
     }
 
-    public ScheduleDto get(String barberId) {
+    public ScheduleResponse get(String barberId) {
         Barber barber = barber(barberId);
-        return new ScheduleDto(barber.getWeeklyHours(), upcoming(barber.getExceptions()));
+        return new ScheduleResponse(barber.getWeeklyHours(), upcoming(barber.getExceptions()), conflicts(barber));
     }
 
-    public ScheduleDto update(String barberId, ScheduleDto schedule) {
+    /** Upcoming bookings of this barber that fall outside their current hours. */
+    public List<StaffBookingDto> conflicts(Barber barber) {
+        return bookings.findByBarberIdAndStatusAndStartsAtAfterOrderByStartsAtAsc(barber.getId(), BookingStatus.BOOKED, clock.instant())
+                .stream()
+                .filter(b -> !availability.withinWorkingHours(barber, b.getStartsAt(), b.getEndsAt()))
+                .map(b -> staffBookings.toDto(b, barber))
+                .toList();
+    }
+
+    public ScheduleResponse update(String barberId, ScheduleDto schedule) {
         Barber barber = barber(barberId);
         barber.setWeeklyHours(cleanWeeklyHours(schedule.weeklyHours()));
         barber.setExceptions(cleanExceptions(schedule.exceptions()));
@@ -63,7 +84,7 @@ public class ScheduleService {
                 new Update().set("weeklyHours", barber.getWeeklyHours()).set("exceptions", barber.getExceptions()),
                 Barber.class);
         log.info("Updated schedule of {}", barber.getName());
-        return new ScheduleDto(barber.getWeeklyHours(), barber.getExceptions());
+        return new ScheduleResponse(barber.getWeeklyHours(), barber.getExceptions(), conflicts(barber));
     }
 
     private Barber barber(String barberId) {

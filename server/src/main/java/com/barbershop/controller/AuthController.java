@@ -16,6 +16,7 @@ import com.barbershop.service.AuthService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -31,8 +32,8 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Sign in", description = "Returns a token valid for 12 hours. Send it as 'Authorization: Bearer <token>'.")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return auth.login(request.username(), request.password());
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return auth.login(request.username(), request.password(), http.getRemoteAddr());
     }
 
     @GetMapping("/me")

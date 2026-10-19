@@ -25,7 +25,7 @@ Every error is a JSON problem detail with a stable `code` the frontend can react
 | `BOOKING_NOT_ACTIVE` | 409 | The booking is no longer booked (cancelled, done, …) |
 | `CANCELLATION_CLOSED` | 409 | Less than 2 hours before the appointment |
 | `CONFLICT` | 409 | Clashes with current data, e.g. deactivating a barber with upcoming bookings, a username that is taken, or a booking someone else just changed |
-| `TOO_MANY_ATTEMPTS` | 429 | 5 wrong code/phone lookups from one visitor, or 5 wrong passwords for one username, in 15 minutes |
+| `TOO_MANY_ATTEMPTS` | 429 | 5 wrong code/phone lookups from one visitor in 15 minutes; 10 failed sign-ins from one visitor in 15 minutes; or 5 wrong passwords for one username in 5 minutes |
 | `TOO_MANY_SUBMISSIONS` | 429 | More than 3 reviews or 5 messages per visitor per hour |
 | `INVALID_LOGIN` | 401 | Wrong username or password |
 | `UNAUTHORIZED` | 401 | Missing, expired or invalid staff token |
@@ -77,7 +77,7 @@ type Booking = {
 | `POST /auth/login` | `{ username, password }` | `{ token, expiresAt, user: { username, role: "ADMIN" \| "BARBER", barberId \| null } }` |
 | `GET /auth/me` | | `{ username, role, barberId }` |
 
-Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/admin/**` call. It is valid for 12 hours. Usernames are not case-sensitive.
+Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/admin/**` call. It is valid for 12 hours. Usernames are not case-sensitive. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
 
 ## Barber (`/staff/**`, the signed-in barber only)
 
@@ -85,8 +85,10 @@ Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/adm
 |---|---|---|
 | `GET /staff/bookings` | `?from&to&status` (default: last 7 days to 30 days ahead) | `StaffBooking[]`, earliest first |
 | `PATCH /staff/bookings/{id}` | `{ status: "DONE" \| "NO_SHOW" \| "CANCELLED" }` | `StaffBooking` |
-| `GET /staff/schedule` | | `{ weeklyHours, exceptions }` (upcoming exceptions only) |
-| `PUT /staff/schedule` | same shape | same shape (sorted; past dates dropped) |
+| `GET /staff/schedule` | | `{ weeklyHours, exceptions, conflicts: StaffBooking[] }` (upcoming exceptions only) |
+| `PUT /staff/schedule` | `{ weeklyHours, exceptions }` | same as GET (sorted; past dates dropped) |
+
+`conflicts` lists upcoming booked appointments that fall outside the hours, e.g. after adding a day off. The hours are saved anyway; the bookings stay until someone cancels them.
 
 Status rules (also for the admin): *Done* / *No-show* only once the appointment has started, and switching between the two corrects a mistake. *Cancel* works on booked appointments at any time and emails the customer if the appointment is still ahead. A cancelled booking stays cancelled.
 
@@ -125,7 +127,10 @@ type StaffBooking = {
 
 ```ts
 type AdminService = Service & { sortOrder: number; active: boolean }
-type AdminBarber = Barber & { sortOrder: number; active: boolean; username: string | null }
+type AdminBarber = Barber & {
+  sortOrder: number; active: boolean; username: string | null
+  conflicts: StaffBooking[]  // upcoming bookings outside their hours
+}
 type AdminReview = Review & { approved: boolean }
 type Message = { id: string; name: string; contact: string; text: string; read: boolean; createdAt: string }
 type Stats = {

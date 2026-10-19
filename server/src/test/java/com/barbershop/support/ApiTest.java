@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -29,6 +30,10 @@ public abstract class ApiTest extends IntegrationTest {
     protected static final String ADMIN_PASSWORD = "test-admin-password";
     protected static final String BARBER_PASSWORD = "barber-password";
     private static final AtomicInteger TEST_CODES = new AtomicInteger();
+    private static final AtomicInteger TEST_VISITORS = new AtomicInteger();
+
+    /** Each test signs in from its own IP address, so failed logins of other tests never add up. */
+    protected String visitor;
 
     @Autowired
     protected MockMvc mvc;
@@ -37,13 +42,27 @@ public abstract class ApiTest extends IntegrationTest {
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
+    @BeforeEach
+    void newVisitor() {
+        int n = TEST_VISITORS.incrementAndGet();
+        visitor = "10.0.%d.%d".formatted(n / 250, n % 250 + 1);
+    }
+
     @AfterEach
     void removeTestLogins() {
         users.deleteAll(users.findAll().stream().filter(u -> u.getUsername().startsWith("test-")).toList());
     }
 
     protected ResultActions login(String username, String password) throws Exception {
+        return loginFrom(visitor, username, password);
+    }
+
+    protected ResultActions loginFrom(String ip, String username, String password) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
                 .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)));
     }
 

@@ -203,7 +203,7 @@ public class AdminCatalogService {
     }
 
     private AdminBarberDto toDto(Barber b, String username) {
-        return AdminBarberDto.from(b, schedules.upcoming(b.getExceptions()), username);
+        return AdminBarberDto.from(b, schedules.upcoming(b.getExceptions()), username, schedules.conflicts(b));
     }
 
     private String username(String barberId) {

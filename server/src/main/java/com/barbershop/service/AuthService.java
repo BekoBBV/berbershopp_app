@@ -28,13 +28,20 @@ import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.UserRepository;
 import com.barbershop.util.SlidingWindowCounter;
 
-/** Staff sign-in: checks the password and issues a token valid for app.auth.token-lifetime (12 h). */
+/**
+ * Staff sign-in: checks the password and issues a token valid for app.auth.token-lifetime (12 h).
+ * Guessing is slowed down twice: one visitor (IP address) gets 10 failed sign-ins per 15 minutes
+ * across all usernames, and one username is blocked for 5 minutes after 5 wrong passwords. The
+ * username block is short so that someone trying on purpose can't keep a barber locked out for long.
+ */
 @Service
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
-    static final int MAX_FAILED_LOGINS = 5;
-    private static final Duration LOCK_WINDOW = Duration.ofMinutes(15);
+    static final int MAX_FAILED_PER_USERNAME = 5;
+    private static final Duration USERNAME_WINDOW = Duration.ofMinutes(5);
+    static final int MAX_FAILED_PER_VISITOR = 10;
+    private static final Duration VISITOR_WINDOW = Duration.ofMinutes(15);
 
     private final UserRepository users;
     private final BarberRepository barbers;
@@ -42,7 +49,8 @@ public class AuthService {
     private final JwtEncoder jwtEncoder;
     private final Clock clock;
     private final Duration tokenLifetime;
-    private final SlidingWindowCounter failedLogins;
+    private final SlidingWindowCounter failedByUsername;
+    private final SlidingWindowCounter failedByVisitor;
     /** Checked when the username does not exist, so a wrong username takes as long as a wrong password. */
     private final String dummyHash;
 
@@ -54,21 +62,28 @@ public class AuthService {
         this.jwtEncoder = jwtEncoder;
         this.clock = clock;
         this.tokenLifetime = tokenLifetime;
-        this.failedLogins = new SlidingWindowCounter(LOCK_WINDOW, clock);
+        this.failedByUsername = new SlidingWindowCounter(USERNAME_WINDOW, clock);
+        this.failedByVisitor = new SlidingWindowCounter(VISITOR_WINDOW, clock);
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
-    public LoginResponse login(String username, String password) {
+    /** @param visitor the caller's IP address */
+    public LoginResponse login(String username, String password, String visitor) {
         String key = normalize(username);
-        if (failedLogins.count(key) >= MAX_FAILED_LOGINS) {
+        if (failedByVisitor.count(visitor) >= MAX_FAILED_PER_VISITOR) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
-                    "Too many wrong passwords. Please wait 15 minutes and try again.");
+                    "Too many failed sign-ins from this device. Please wait 15 minutes and try again.");
+        }
+        if (failedByUsername.count(key) >= MAX_FAILED_PER_USERNAME) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
+                    "Too many wrong passwords for this username. Please wait 5 minutes and try again.");
         }
         User user = users.findByUsername(key).filter(this::canSignIn).orElse(null);
         boolean passwordOk = passwordEncoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !passwordOk) {
-            failedLogins.record(key);
-            log.info("Failed staff login for '{}'", key);
+            failedByUsername.record(key);
+            failedByVisitor.record(visitor);
+            log.info("Failed staff login for '{}' from {}", key, visitor);
             throw new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_LOGIN, "Wrong username or password.");
         }
 
@@ -104,6 +119,7 @@ public class AuthService {
 
     @Scheduled(fixedRate = 15 * 60 * 1000)
     public void purgeExpired() {
-        failedLogins.purgeExpired();
+        failedByUsername.purgeExpired();
+        failedByVisitor.purgeExpired();
     }
 }

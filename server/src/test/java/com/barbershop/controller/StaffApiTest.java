@@ -210,6 +210,38 @@ class StaffApiTest extends ApiTest {
     }
 
     @Test
+    void newHoursThatClashWithBookingsAreSavedWithAWarning() throws Exception {
+        booking("Nia", TUESDAY, "10:00", BookingStatus.BOOKED);
+        Booking late = booking("Nia", TUESDAY, "15:00", BookingStatus.BOOKED);
+        booking("Nia", TUESDAY, "17:00", BookingStatus.CANCELLED); // cancelled ones don't count
+
+        // Tuesday now ends at 14:00: the 15:00 booking no longer fits, but the hours are saved
+        mvc.perform(put("/api/staff/schedule").header("Authorization", nia).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"weeklyHours\":[{\"day\":\"TUESDAY\",\"start\":\"10:00\",\"end\":\"14:00\"}],\"exceptions\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weeklyHours[0].end").value("14:00"))
+                .andExpect(jsonPath("$.conflicts.length()").value(1))
+                .andExpect(jsonPath("$.conflicts[0].time").value("15:00"))
+                .andExpect(jsonPath("$.conflicts[0].customerName").value("Ivan Petrov"));
+
+        // A day off on Tuesday: both booked appointments clash, and the warning stays on reload
+        mvc.perform(put("/api/staff/schedule").header("Authorization", nia).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"weeklyHours":[{"day":"TUESDAY","start":"10:00","end":"20:00"}],
+                         "exceptions":[{"date":"%s","closed":true}]}
+                        """.formatted(TUESDAY)))
+                .andExpect(jsonPath("$.conflicts.length()").value(2));
+        mvc.perform(get("/api/staff/schedule").header("Authorization", nia))
+                .andExpect(jsonPath("$.conflicts.length()").value(2));
+
+        // Once handled (cancelled), the warning goes away
+        setStatus(nia, late, "CANCELLED").andExpect(status().isOk());
+        mvc.perform(get("/api/staff/schedule").header("Authorization", nia))
+                .andExpect(jsonPath("$.conflicts.length()").value(1))
+                .andExpect(jsonPath("$.conflicts[0].time").value("10:00"));
+    }
+
+    @Test
     void invalidHoursAreRejected() throws Exception {
         String[] bad = {
                 "{\"weeklyHours\":[{\"day\":\"TUESDAY\",\"start\":\"18:00\",\"end\":\"10:00\"}],\"exceptions\":[]}",

@@ -113,6 +113,19 @@ public class AvailabilityService {
         return freeStarts(barber, date).contains(start);
     }
 
+    /** True if [start, end) lies inside the barber's working hours that day (date exceptions included). */
+    public boolean withinWorkingHours(Barber barber, Instant start, Instant end) {
+        ZonedDateTime from = start.atZone(rules.timezone());
+        ZonedDateTime to = end.atZone(rules.timezone());
+        if (!from.toLocalDate().equals(to.toLocalDate()) && !to.toLocalTime().equals(LocalTime.MIDNIGHT)) {
+            return false;
+        }
+        LocalTime startTime = from.toLocalTime();
+        LocalTime endTime = to.toLocalDate().equals(from.toLocalDate()) ? to.toLocalTime() : LocalTime.MAX;
+        return workingWindows(barber, from.toLocalDate()).stream()
+                .anyMatch(w -> !startTime.isBefore(w.start()) && !endTime.isAfter(w.end()));
+    }
+
     public Instant endOf(Instant start) {
         return start.plus(rules.slotLength());
     }

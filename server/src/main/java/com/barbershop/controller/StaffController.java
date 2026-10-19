@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.dto.ScheduleDto;
+import com.barbershop.dto.ScheduleResponse;
 import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.dto.StatusUpdateRequest;
 import com.barbershop.error.ApiException;
@@ -67,14 +68,14 @@ public class StaffController {
     }
 
     @GetMapping("/schedule")
-    @Operation(summary = "My weekly hours and upcoming date exceptions")
-    public ScheduleDto schedule(@AuthenticationPrincipal Jwt jwt) {
+    @Operation(summary = "My weekly hours and upcoming date exceptions", description = "conflicts lists upcoming bookings outside these hours.")
+    public ScheduleResponse schedule(@AuthenticationPrincipal Jwt jwt) {
         return schedules.get(barberId(jwt));
     }
 
     @PutMapping("/schedule")
     @Operation(summary = "Replace my weekly hours and date exceptions")
-    public ScheduleDto updateSchedule(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ScheduleDto schedule) {
+    public ScheduleResponse updateSchedule(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ScheduleDto schedule) {
         return schedules.update(barberId(jwt), schedule);
     }
 
