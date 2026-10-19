@@ -100,6 +100,15 @@ cd server
 
 103 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
+The frontend has 17 unit tests for the form checks and date helpers:
+
+```bash
+cd client
+npm test
+```
+
+GitHub Actions runs both on every push (`.github/workflows/ci.yml`), the server tests against a temporary MongoDB.
+
 ## Project structure
 
 ```
