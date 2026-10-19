@@ -6,10 +6,14 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.barbershop.model.Barber;
+import com.barbershop.model.Message;
 import com.barbershop.model.Review;
+import com.barbershop.model.ServiceItem;
 import com.barbershop.model.Role;
 import com.barbershop.model.User;
 import com.barbershop.repository.UserRepository;
@@ -60,6 +64,30 @@ class DataSeederTest extends IntegrationTest {
         } finally {
             users.deleteAll(users.findAll().stream().filter(u -> u.getRole() == Role.BARBER).toList());
         }
+    }
+
+    @Test
+    void resetDemoBringsBackTheOriginalData() {
+        Message message = new Message();
+        message.setName("Leftover");
+        message.setContact("0888123456");
+        message.setText("From a test run");
+        message.setCreatedAt(NOW);
+        messages.save(message);
+        reviews.save(new Review("Leftover", 5, "From a test run", true, NOW));
+        services.delete(service("Line-Up"));
+        Barber nia = barber("Nia");
+        nia.setActive(false);
+        barbers.save(nia);
+
+        seeder.run(new DefaultApplicationArguments("--reset-demo"));
+
+        assertThat(messages.count()).isZero();
+        assertThat(bookings.count()).isZero();
+        assertThat(reviews.findAll()).isNotEmpty().allMatch(Review::isApproved).noneMatch(r -> r.getName().equals("Leftover"));
+        assertThat(services.findAll()).extracting(ServiceItem::getName).contains("Line-Up").hasSize(5);
+        assertThat(barbers.findAll()).hasSize(6).allMatch(Barber::isActive);
+        assertThat(users.findByUsername("admin")).isPresent();
     }
 
     @Test

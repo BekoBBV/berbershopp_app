@@ -28,6 +28,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import com.barbershop.model.Barber;
+import com.barbershop.model.Booking;
+import com.barbershop.model.Message;
 import com.barbershop.model.Review;
 import com.barbershop.model.Role;
 import com.barbershop.model.ServiceItem;
@@ -52,6 +54,8 @@ public class DataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
     private static final String META_COLLECTION = "app_meta";
     private static final String DEMO_DATA_MARKER = "demo-data-seeded";
+    /** Start the server with --reset-demo to go back to the original demo data (e.g. before presenting). */
+    static final String RESET_OPTION = "reset-demo";
 
     private final ServiceItemRepository services;
     private final BarberRepository barbers;
@@ -81,6 +85,9 @@ public class DataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (args != null && args.containsOption(RESET_OPTION)) {
+            resetDemoData();
+        }
         seedDemoDataOnce();
         ensureAdmin();
         ensureDemoBarberLogins();
@@ -98,6 +105,19 @@ public class DataSeeder implements ApplicationRunner {
             log.info("Existing data found; not adding demo data");
         }
         mongo.save(new Document("_id", DEMO_DATA_MARKER).append("at", new Date()), META_COLLECTION);
+    }
+
+    /**
+     * Deletes every booking, message, review, login, service and barber, so the normal start-up
+     * fills the database again with the original demo data and logins. Documents are removed
+     * rather than collections dropped, so the indexes (e.g. the double-booking guard) stay.
+     */
+    private void resetDemoData() {
+        log.warn("--reset-demo: deleting all bookings, messages, reviews, logins, services and barbers");
+        for (Class<?> type : List.of(Booking.class, Message.class, Review.class, User.class, ServiceItem.class, Barber.class)) {
+            mongo.remove(new Query(), type);
+        }
+        mongo.remove(Query.query(Criteria.where("_id").is(DEMO_DATA_MARKER)), META_COLLECTION);
     }
 
     private void seedServices() {
