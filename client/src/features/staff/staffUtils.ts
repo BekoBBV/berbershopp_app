@@ -16,7 +16,7 @@ export const dayNames: Record<Day, string> = {
 export const allDays = Object.keys(dayNames) as Day[]
 export const accents: Accent[] = ["red", "orange", "yellow", "green", "cyan", "purple"]
 export const palettes = ["blue", "sunset", "lime", "mint", "violet"]
-export const SHOP_ZONE = "Europe/Sofia"
+const SHOP_ZONE = "Europe/Sofia"
 
 export const token = () => getSession()?.token || ""
 export const initials = (name: string) =>
