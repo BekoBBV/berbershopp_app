@@ -52,16 +52,6 @@ export function MiniDisc({
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false)
-  function closeAndScroll(id: string) {
-    setOpen(false)
-    window.setTimeout(
-      () =>
-        document
-          .getElementById(id)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      60,
-    )
-  }
   return (
     <header className="site-header">
       <AppLink to="/" className="brand" aria-label="Fade Street home">
@@ -72,10 +62,10 @@ export function SiteHeader() {
         className={`site-nav ${open ? "is-open" : ""}`}
         aria-label="Main navigation"
       >
-        <AppLink to="/#services" onClick={() => closeAndScroll("services")}>
+        <AppLink to="/#services" onClick={() => setOpen(false)}>
           Services
         </AppLink>
-        <AppLink to="/#barbers" onClick={() => closeAndScroll("barbers")}>
+        <AppLink to="/#barbers" onClick={() => setOpen(false)}>
           Barbers
         </AppLink>
         <AppLink to="/cancel" onClick={() => setOpen(false)}>

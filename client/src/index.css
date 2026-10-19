@@ -377,3 +377,39 @@ h1[tabindex="-1"]:focus { outline: none; }
 .dashboard-content > h2 { margin: 44px 0 14px; }
 .dashboard-content > h2 + p { margin: -6px 0 14px; color: var(--muted); }
 .dashboard-content > .notice { margin: 16px 0; }
+
+/* Review form: space under "Leave a review" */
+.details-form > h3 { margin: 0 0 18px; }
+
+/* Star picker (review form). The stars are listed 5→1 and shown reversed, so hovering a star can
+   also light up the ones before it with the ~ selector */
+.star-picker { margin: 0 0 18px; padding: 0; border: 0; }
+.star-picker legend { margin-bottom: 8px; padding: 0; color: #d9dbd5; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.star-picker-stars { display: inline-flex; flex-direction: row-reverse; gap: 4px; }
+.star-picker label { position: relative; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; color: #4a4d4a; }
+.star-picker label svg { width: 30px; height: 30px; transition: color .15s ease, transform .15s ease; }
+.star-picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.star-picker label:hover, .star-picker label:hover ~ label,
+.star-picker label:has(input:checked), .star-picker label:has(input:checked) ~ label { color: var(--yellow); }
+.star-picker label:has(input:checked) svg, .star-picker label:hover svg { fill: currentColor; }
+.star-picker label:has(input:checked) ~ label svg, .star-picker label:hover ~ label svg { fill: currentColor; }
+.star-picker label:has(input:focus-visible) { outline: 3px solid var(--acid); outline-offset: 2px; }
+.star-picker[aria-invalid="true"] .star-picker-stars { outline: 1px solid #ff8a8c; outline-offset: 4px; }
+
+/* Gallery: tall photos chosen so the grid never has an empty cell
+   (3 columns: photos 2–4 tall; 2 columns: photos 2 and 5 tall; 1 column: none) */
+.gallery-grid img:nth-child(n) { grid-row: auto; }
+.gallery-grid img:nth-child(2), .gallery-grid img:nth-child(3), .gallery-grid img:nth-child(4) { grid-row: span 2; }
+@media (max-width: 900px) {
+  .gallery-grid img:nth-child(3), .gallery-grid img:nth-child(4) { grid-row: auto; }
+  .gallery-grid img:nth-child(5) { grid-row: span 2; }
+}
+@media (max-width: 520px) { .gallery-grid img:nth-child(n) { grid-row: auto; } }
+
+/* Booking step 1: keep the light text readable on the bright (yellow/green) cards */
+.choice-button .minidisc h3, .choice-button .minidisc p { text-shadow: 0 1px 2px rgba(0,0,0,.75), 0 0 12px rgba(0,0,0,.45); }
+.choice-copy p { color: rgba(255,255,255,.92); }
+
+/* Visit section: phone and email are links */
+.visit-grid p a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.visit-grid p a:hover { color: var(--acid); text-decoration-color: currentColor; }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FocusEvent, type FormEvent } from "react"
+import { useLocation } from "react-router"
 import {
   ArrowRight,
   Clock3,
@@ -139,6 +140,35 @@ function useFormSubmit(
   }
 }
 
+/** 1–5 stars as radio buttons (keyboard: arrow keys), sent as "rating" with the review form */
+function StarPicker({ error }: { error?: string }) {
+  return (
+    <fieldset
+      className="star-picker"
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? "rating-error" : undefined}
+    >
+      <legend>Stars</legend>
+      <div className="star-picker-stars">
+        {[5, 4, 3, 2, 1].map((value) => (
+          <label key={value} title={`${value} star${value === 1 ? "" : "s"}`}>
+            <input type="radio" name="rating" value={value} />
+            <Star aria-hidden="true" />
+            <span className="sr-only">
+              {value} star{value === 1 ? "" : "s"}
+            </span>
+          </label>
+        ))}
+      </div>
+      {error ? (
+        <small className="field-error" id="rating-error">
+          {error}
+        </small>
+      ) : null}
+    </fieldset>
+  )
+}
+
 export default function Home() {
   usePageTitle()
   const servicesLoad = useLoad<Service[]>("/services")
@@ -176,15 +206,16 @@ export default function Home() {
     }),
     checkMessage,
   )
+  // Links like "Meet the crew" (/#barbers): scroll there on every click, also when already on this
+  // page, and only once the sections have loaded (they appear after the shop data arrives)
+  const { hash, key } = useLocation()
   useEffect(() => {
-    const id = window.location.hash.slice(1)
-    if (id)
-      window.setTimeout(
-        () =>
-          document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }),
-        60,
-      )
-  }, [])
+    if (!hash || loading) return
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    document
+      .getElementById(hash.slice(1))
+      ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" })
+  }, [hash, key, loading])
   return (
     <main>
       <section className="hero">
@@ -410,15 +441,7 @@ export default function Home() {
                       maxLength={60}
                       error={reviewForm.errorFor("name")}
                     />
-                    <Input
-                      name="rating"
-                      label="Stars (1–5)"
-                      type="number"
-                      min="1"
-                      max="5"
-                      required
-                      error={reviewForm.errorFor("rating")}
-                    />
+                    <StarPicker error={reviewForm.errorFor("rating")} />
                     <Textarea
                       name="text"
                       label="Your review"
@@ -456,9 +479,9 @@ export default function Home() {
                 <Heading level={2}>Your next cut lives here.</Heading>
                 <p>{shop.address}</p>
                 <p>
-                  {shop.phone}
+                  <a href={`tel:${shop.phone.replace(/\s/g, "")}`}>{shop.phone}</a>
                   <br />
-                  {shop.email}
+                  <a href={`mailto:${shop.email}`}>{shop.email}</a>
                 </p>
                 <AppLink to="/book/service" variant="primary">
                   Book your chair <ArrowRight />
