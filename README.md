@@ -91,6 +91,19 @@ Open **http://localhost:5173**. The API runs on http://localhost:8080 (Vite forw
 
 On the first start the server fills an empty database with the demo services, barbers, hours and reviews, and creates the `admin` login (plus the demo barber logins if `app.demo.barber-password` is set). Staff sign in at **http://localhost:5173/staff/login**. In Swagger, sign in with `POST /api/auth/login` and paste the token under *Authorize* to try the staff endpoints.
 
+### Or run it as one app
+
+Build the site once, and Spring Boot serves it together with the API on one address:
+
+```bash
+cd client
+npm run build          # creates client/dist
+cd ../server
+./mvnw spring-boot:run # Windows: mvnw.cmd spring-boot:run
+```
+
+Open **http://localhost:8080**. Maven copies `client/dist` into the server on every build (`./mvnw package` makes one runnable jar: `java -jar target/server-0.0.1-SNAPSHOT.jar`). Set `app.shop.website-url=http://localhost:8080` so the links in emails point there too. Without a client build the server simply runs as the API.
+
 ### Reset the demo data
 
 Before a demo, start the server once with `--reset-demo`. It deletes **all** bookings, messages, reviews, logins, services and barbers, then fills the database again with the original demo data, the `admin` login and (if configured) the demo barber logins:
@@ -109,7 +122,7 @@ cd server
 ./mvnw test
 ```
 
-104 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+107 unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 The frontend has 17 unit tests for the form checks and date helpers:
 
