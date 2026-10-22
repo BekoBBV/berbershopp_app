@@ -153,6 +153,11 @@ type StaffBooking = {
 | `GET /admin/messages` | *page* + `read` (true / false); `q` = name, contact, text; sort `date`, `name` | `Page<Message>`, newest first (deleted automatically after 90 days) |
 | `PATCH /admin/messages/{id}` | `{ read }` | `Message` |
 | `DELETE /admin/messages/{id}` | | `204` |
+| `GET /admin/users` | *page* + `role` (`USER`, `BARBER`, `ADMIN`), `active`; `q` = username, name, email, phone; sort `username`, `name`, `role`, `created`, `lastLogin` | `Page<AdminUser>` |
+| `POST /admin/users` | `{ role, password (8+), username (staff), barberId (barbers), name, email, phone (customers) }` | `201 AdminUser` |
+| `PUT /admin/users/{id}` | `{ role, active, barberId, name, phone }` | `AdminUser`. A role change signs them out. Refused (`409`) for your own login and for the last active admin |
+| `PUT /admin/users/{id}/password` | `{ password (8+) }` | `204`, signs them out everywhere |
+| `DELETE /admin/users/{id}` | | `204` (not yourself, not the last admin). A customer's bookings stay, without the account |
 
 ```ts
 type AdminService = Service & { sortOrder: number; active: boolean }
@@ -161,6 +166,12 @@ type AdminBarber = Barber & {
   conflicts: StaffBooking[]  // upcoming bookings outside their hours
 }
 type AdminReview = Review & { approved: boolean }
+type AdminUser = {
+  id: string; username: string; role: "USER" | "BARBER" | "ADMIN"; active: boolean
+  name: string | null; email: string | null; phone: string | null   // customers
+  barberId: string | null; barberName: string | null                 // barbers
+  createdAt: string | null; lastLoginAt: string | null
+}
 type Message = { id: string; name: string; contact: string; text: string; read: boolean; createdAt: string }
 type Stats = {
   from: string; to: string

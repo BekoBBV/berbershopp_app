@@ -7,6 +7,7 @@ import { AdminBookings, AdminOverview } from "../pages/staff/AdminDashboard"
 import { AdminServices } from "../pages/staff/AdminServices"
 import { AdminBarbers } from "../pages/staff/AdminBarbers"
 import { AdminMessages, AdminReviews } from "../pages/staff/AdminInbox"
+import { AdminUsers } from "../pages/staff/AdminUsers"
 import {
   BarberStep,
   Confirmation,
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
       { path: "barbers", Component: AdminBarbers },
       { path: "reviews", Component: AdminReviews },
       { path: "messages", Component: AdminMessages },
+      { path: "users", Component: AdminUsers },
     ],
   },
   { path: "*", Component: NotFound },

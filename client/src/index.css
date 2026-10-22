@@ -451,3 +451,12 @@ h1[tabindex="-1"]:focus { outline: none; }
 @media (max-width: 760px) { .list-toolbar { grid-template-columns: 1fr 1fr; } .list-toolbar .list-search { grid-column: 1 / -1; } }
 /* The cut list sits on the light sand background: dark labels there */
 .services-section .list-toolbar .field > span:first-child, .services-section .pager { color: var(--ink); }
+
+/* Admin: users & rights */
+.access-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 28px; }
+.access-levels > div { padding: 14px 16px; background: #151716; border: 1px solid var(--line); }
+.access-levels dt { font: 700 18px/1.1 "Oswald"; text-transform: uppercase; color: var(--paper); }
+.access-levels dd { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.status.role-admin { border-color: rgba(217,255,67,.5); color: var(--acid); }.status.role-barber { color: var(--cyan); }
+@media (max-width: 900px) { .access-levels { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .access-levels { grid-template-columns: 1fr; } }

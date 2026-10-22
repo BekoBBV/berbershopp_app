@@ -154,3 +154,20 @@ export type AdminBarber = Barber & {
 }
 export type AdminService = Service & { sortOrder: number; active: boolean }
 export type AdminReview = Review & { approved: boolean }
+export type Role = AuthUser["role"]
+/** A login on the admin's users & rights page */
+export type AdminUser = {
+  id: string
+  username: string
+  role: Role
+  active: boolean
+  /** Customers only */
+  name: string | null
+  email: string | null
+  phone: string | null
+  /** Barbers only */
+  barberId: string | null
+  barberName: string | null
+  createdAt: string | null
+  lastLoginAt: string | null
+}

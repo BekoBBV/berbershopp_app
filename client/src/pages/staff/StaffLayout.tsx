@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import {
   CalendarDays,
   Clock3,
+  KeyRound,
   LogOut,
   Menu,
   MessageSquare,
@@ -82,6 +83,7 @@ function DashboardShell({
         ["/admin/barbers", "Barbers", Scissors],
         ["/admin/reviews", "Reviews", Star],
         ["/admin/messages", "Messages", MessageSquare],
+        ["/admin/users", "Users & rights", KeyRound],
       ] as const)
     : ([
         ["/staff", "Today / upcoming", CalendarDays],
