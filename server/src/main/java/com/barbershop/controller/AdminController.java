@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,10 +18,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.dto.AdminReviewDto;
+import com.barbershop.dto.BookingUpdateRequest;
 import com.barbershop.dto.ListQuery;
 import com.barbershop.dto.MessageDto;
 import com.barbershop.dto.MessageUpdateRequest;
 import com.barbershop.dto.PageDto;
+import com.barbershop.dto.ReviewEditRequest;
 import com.barbershop.dto.ReviewUpdateRequest;
 import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.dto.StatsDto;
@@ -86,6 +89,20 @@ public class AdminController {
         return staffBookings.updateStatus(id, request.status(), StaffUser.from(jwt));
     }
 
+    @PutMapping("/bookings/{id}")
+    @Operation(summary = "Edit a booking's customer details and notes", description = "Time, barber and service stay. "
+            + "Refused (409) once the details were removed for privacy.")
+    public StaffBookingDto updateBooking(@PathVariable String id, @Valid @RequestBody BookingUpdateRequest request) {
+        return staffBookings.updateDetails(id, request);
+    }
+
+    @DeleteMapping("/bookings/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete a booking for good", description = "No email is sent; to tell the customer, cancel it instead.")
+    public void deleteBooking(@PathVariable String id) {
+        staffBookings.delete(id);
+    }
+
     // ---- Stats ----
 
     @GetMapping("/stats")
@@ -117,6 +134,17 @@ public class AdminController {
     @Operation(summary = "Approve (show on the site) or hide a review")
     public AdminReviewDto updateReview(@PathVariable String id, @Valid @RequestBody ReviewUpdateRequest request) {
         Review review = review(id);
+        review.setApproved(request.approved());
+        return AdminReviewDto.from(reviews.save(review));
+    }
+
+    @PutMapping("/reviews/{id}")
+    @Operation(summary = "Edit a review", description = "Name, stars, text and whether it is shown.")
+    public AdminReviewDto editReview(@PathVariable String id, @Valid @RequestBody ReviewEditRequest request) {
+        Review review = review(id);
+        review.setName(request.name().trim());
+        review.setRating(request.rating());
+        review.setText(request.text().trim());
         review.setApproved(request.approved());
         return AdminReviewDto.from(reviews.save(review));
     }

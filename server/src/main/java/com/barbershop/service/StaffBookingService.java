@@ -12,12 +12,16 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.barbershop.config.BookingRules;
+import com.barbershop.dto.BookingUpdateRequest;
 import com.barbershop.dto.ListQuery;
 import com.barbershop.dto.PageDto;
 import com.barbershop.dto.StaffBookingDto;
@@ -159,6 +163,44 @@ public class StaffBookingService {
             mailer.bookingCancelled(bookingService.toDto(saved, barber), saved.getEmail());
         }
         return toDto(saved, barber);
+    }
+
+    /** The admin corrects a booking's customer details and notes. Wiped (anonymised) bookings stay wiped. */
+    public StaffBookingDto updateDetails(String bookingId, BookingUpdateRequest request) {
+        Booking booking = bookings.findById(bookingId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND, "Booking not found"));
+        if (booking.isAnonymized()) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT,
+                    "This booking's customer details were removed for privacy and can't be added back");
+        }
+        String phone;
+        try {
+            phone = PhoneNumbers.normalize(request.phone());
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PHONE, "Please enter a valid phone number");
+        }
+        // Only these fields are written, so a status change at the same moment is never undone
+        Update update = new Update().set("customerName", request.customerName().trim()).set("phone", phone)
+                .set("email", blankToNull(request.email())).set("notes", blankToNull(request.notes()));
+        Booking saved = mongo.findAndModify(Query.query(Criteria.where("_id").is(bookingId).and("anonymized").is(false)),
+                update, FindAndModifyOptions.options().returnNew(true), Booking.class);
+        if (saved == null) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT, "This booking was just changed. Reload and try again.");
+        }
+        log.info("Admin edited the details of {}", saved.getCode());
+        return toDto(saved, barbers.findById(saved.getBarberId()).orElse(null));
+    }
+
+    /** Deletes a booking for good (e.g. a test or a duplicate); an upcoming one frees its time. */
+    public void delete(String bookingId) {
+        Booking booking = bookings.findById(bookingId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND, "Booking not found"));
+        bookings.delete(booking);
+        log.info("Admin deleted booking {}", booking.getCode());
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private static ApiException notActive(String message) {

@@ -1,5 +1,6 @@
 import { ListToolbar, Pager } from "../../components/ListControls"
-import { Button, Eyebrow, Heading, Select } from "../../components/ui"
+import { useState, type FormEvent } from "react"
+import { Button, Checkbox, Eyebrow, Heading, Input, Select, Textarea } from "../../components/ui"
 import { useListQuery, type Page } from "../../lib/paging"
 import type { AdminReview, Message } from "../../lib/types"
 import {
@@ -33,6 +34,18 @@ export function AdminReviews() {
       })
   }
   const waiting = pending.data?.totalItems ?? 0
+  const [editing, setEditing] = useState<AdminReview | null>(null)
+  const [draft, setDraft] = useState({ name: "", rating: 5, text: "", approved: false })
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!editing) return
+    const ok = await action.run("save", () => send(`/admin/reviews/${editing.id}`, "PUT", draft), "Review saved.")
+    if (ok) {
+      setEditing(null)
+      load.reload()
+      pending.reload()
+    }
+  }
   return (
     <div className="dashboard-content">
       <div className="dashboard-heading">
@@ -41,6 +54,53 @@ export function AdminReviews() {
           <Heading level={1}>Reviews.</Heading>
         </div>
       </div>
+      {editing ? (
+        <form className="details-form admin-form" onSubmit={saveEdit}>
+          <Heading level={3}>Edit review</Heading>
+          <Input
+            label="Name"
+            required
+            maxLength={60}
+            value={draft.name}
+            error={action.fieldErrors.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+          <Select
+            label="Stars"
+            value={draft.rating}
+            onChange={(e) => setDraft({ ...draft, rating: Number(e.target.value) })}
+          >
+            {[5, 4, 3, 2, 1].map((stars) => (
+              <option key={stars} value={stars}>
+                {stars}
+              </option>
+            ))}
+          </Select>
+          <Textarea
+            label="Review"
+            required
+            maxLength={500}
+            rows={4}
+            value={draft.text}
+            error={action.fieldErrors.text}
+            onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+          />
+          <Checkbox
+            className="policy-check"
+            label="Show on the site"
+            checked={draft.approved}
+            onChange={(e) => setDraft({ ...draft, approved: e.target.checked })}
+          />
+          <div className="row-actions">
+            <Button type="submit" loading={action.busy === "save"}>
+              Save review
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+              Cancel edit
+            </Button>
+          </div>
+        </form>
+      ) : null}
       <ListToolbar
         list={list}
         searchLabel="Search reviews"
@@ -101,6 +161,17 @@ export function AdminReviews() {
                   onClick={() => change(item, !item.approved)}
                 >
                   {item.approved ? "Hide" : "Approve"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(item)
+                    setDraft({ name: item.name, rating: item.rating, text: item.text, approved: item.approved })
+                    action.clear()
+                    window.scrollTo({ top: 0, behavior: "smooth" })
+                  }}
+                >
+                  Edit
                 </Button>
                 <Button
                   variant="danger"

@@ -151,7 +151,10 @@ class AdminApiTest extends ApiTest {
                 .andExpect(jsonPath("$.price").value(17))
                 .andExpect(jsonPath("$.palette").value("lime"));
 
-        call(delete("/api/admin/services/" + id)).andExpect(status().isNoContent());
+        // Hidden from the booking page (PUT active: false), still in the admin list
+        send(put("/api/admin/services/" + id),
+                "{\"name\":\"Kids Cut\",\"price\":17,\"palette\":\"lime\",\"active\":false}")
+                .andExpect(jsonPath("$.active").value(false));
         mvc.perform(get("/api/services")).andExpect(jsonPath("$.length()").value(5));
         call(get("/api/admin/services"))
                 .andExpect(jsonPath("$.items.length()").value(6))
@@ -161,6 +164,28 @@ class AdminApiTest extends ApiTest {
         send(put("/api/admin/services/" + id),
                 "{\"name\":\"Kids Cut\",\"price\":17,\"palette\":\"lime\",\"active\":true}")
                 .andExpect(jsonPath("$.active").value(true));
+
+        // Deleted for good
+        call(delete("/api/admin/services/" + id)).andExpect(status().isNoContent());
+        call(get("/api/admin/services")).andExpect(jsonPath("$.items.length()").value(5));
+    }
+
+    @Test
+    void serviceWithUpcomingBookingsCannotBeDeletedButPastOnesKeepTheirName() throws Exception {
+        String id = JsonPath.read(send(post("/api/admin/services"),
+                "{\"name\":\"Test Shave\",\"price\":12,\"palette\":\"mint\"}")
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        Booking booking = booking("Nia", TUESDAY, "10:00", BookingStatus.BOOKED);
+        booking.setServiceId(id);
+        booking.setServiceName("Test Shave");
+        bookings.save(booking);
+
+        call(delete("/api/admin/services/" + id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Test Shave has 1 upcoming booking. Hide it instead, or cancel them first."));
+        send(patch("/api/admin/bookings/" + booking.getId()), "{\"status\":\"CANCELLED\"}").andExpect(status().isOk());
+        call(delete("/api/admin/services/" + id)).andExpect(status().isNoContent());
+        call(get("/api/admin/bookings")).andExpect(jsonPath("$.items[0].serviceName").value("Test Shave"));
     }
 
     @Test
@@ -246,12 +271,22 @@ class AdminApiTest extends ApiTest {
         String niaToken = barberBearer("Nia");
         String nia = barber("Nia").getId();
 
-        call(delete("/api/admin/barbers/" + nia))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Nia Banks still has 1 upcoming booking. Cancel them first."));
+        Barber original = barber("Nia");
+        String deactivate = barberJson("Nia Banks", ",\"active\":false");
+        try {
+            send(put("/api/admin/barbers/" + nia), deactivate)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("Nia Banks still has 1 upcoming booking. Cancel them first."));
+            // Deleting is refused too: she has bookings in the history
+            call(delete("/api/admin/barbers/" + nia)).andExpect(status().isConflict());
 
-        send(patch("/api/admin/bookings/" + booking.getId()), "{\"status\":\"CANCELLED\"}").andExpect(status().isOk());
-        call(delete("/api/admin/barbers/" + nia)).andExpect(status().isNoContent());
+            send(patch("/api/admin/bookings/" + booking.getId()), "{\"status\":\"CANCELLED\"}").andExpect(status().isOk());
+            send(put("/api/admin/barbers/" + nia), deactivate).andExpect(status().isOk());
+        } finally {
+            Barber restored = barber("Nia");
+            original.setActive(restored.isActive());
+            barbers.save(original); // seeded profile and hours back (the clean-up re-activates her)
+        }
 
         // Off the booking page, and their login and existing token stop working
         mvc.perform(get("/api/barbers")).andExpect(jsonPath("$.length()").value(5));
@@ -278,6 +313,45 @@ class AdminApiTest extends ApiTest {
         } finally {
             barbers.save(sol); // restore the seeded profile and hours
         }
+    }
+
+    @Test
+    void barberWithoutBookingsCanBeDeletedWithTheirLogin() throws Exception {
+        String id = JsonPath.read(send(post("/api/admin/barbers"), barberJson("Kai Stone", ""))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        send(post("/api/admin/barbers/" + id + "/login"), "{\"username\":\"test-kai\",\"password\":\"kai-password\"}")
+                .andExpect(status().isCreated());
+        call(delete("/api/admin/barbers/" + id)).andExpect(status().isNoContent());
+        call(get("/api/admin/barbers")).andExpect(jsonPath("$.totalItems").value(6));
+        login("test-kai", "kai-password").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminCorrectsAndDeletesBookings() throws Exception {
+        Booking booking = booking("Sol", TUESDAY, "11:00", BookingStatus.BOOKED);
+        send(put("/api/admin/bookings/" + booking.getId()), """
+                {"customerName":"Ivan Petrov Jr.","phone":"0899 111 222","email":"","notes":"Bring the kid"}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customerName").value("Ivan Petrov Jr."))
+                .andExpect(jsonPath("$.phone").value("+359899111222"))
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.notes").value("Bring the kid"))
+                .andExpect(jsonPath("$.status").value("BOOKED"));
+        send(put("/api/admin/bookings/" + booking.getId()), """
+                {"customerName":"","phone":"12","email":"x"}""").andExpect(status().isBadRequest());
+
+        Booking wiped = booking("Sol", TUESDAY, "12:00", BookingStatus.DONE);
+        wiped.setAnonymized(true);
+        bookings.save(wiped);
+        send(put("/api/admin/bookings/" + wiped.getId()), """
+                {"customerName":"Back again","phone":"0899 111 222"}""").andExpect(status().isConflict());
+
+        call(delete("/api/admin/bookings/" + booking.getId())).andExpect(status().isNoContent());
+        call(get("/api/admin/bookings")).andExpect(jsonPath("$.totalItems").value(1));
+        call(delete("/api/admin/bookings/" + booking.getId())).andExpect(status().isNotFound());
+        // A barber can't delete or edit bookings
+        mvc.perform(delete("/api/admin/bookings/" + wiped.getId()).header("Authorization", barberBearer("Sol")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -331,6 +405,21 @@ class AdminApiTest extends ApiTest {
         call(delete("/api/admin/reviews/" + pending.getId())).andExpect(status().isNoContent());
         assertThat(reviews.findById(pending.getId())).isEmpty();
         call(get("/api/admin/reviews").param("status", "spam")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminEditsAReview() throws Exception {
+        Review review = reviews.save(new Review("Test Writer", 2, "Call me on 0888 123 456", false, clock.instant()));
+        send(put("/api/admin/reviews/" + review.getId()), """
+                {"name":"Test Writer","rating":4,"text":"Great cut.","approved":true}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating").value(4))
+                .andExpect(jsonPath("$.text").value("Great cut."))
+                .andExpect(jsonPath("$.approved").value(true));
+        send(put("/api/admin/reviews/" + review.getId()), """
+                {"name":"","rating":9,"text":"","approved":true}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.rating").exists());
     }
 
     @Test

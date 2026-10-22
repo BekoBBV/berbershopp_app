@@ -55,11 +55,14 @@ export function BookingRows({
   update,
   busy,
   empty = "No bookings match this view.",
+  extraActions,
 }: {
   bookings: StaffBooking[]
   update: (booking: StaffBooking, status: BookingStatus) => void
   busy: string
   empty?: string
+  /** More buttons per row (the admin's Edit / Delete) */
+  extraActions?: (booking: StaffBooking) => ReactNode
 }) {
   const now = useNow()
   if (!bookings.length)
@@ -131,6 +134,7 @@ export function BookingRows({
               {booking.status === "NO_SHOW"
                 ? button("DONE", "Change to done", "ghost")
                 : null}
+              {extraActions?.(booking)}
             </div>
           </article>
         )

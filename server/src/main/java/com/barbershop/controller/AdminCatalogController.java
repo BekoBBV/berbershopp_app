@@ -32,7 +32,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.PositiveOrZero;
 
-/** Admin: services, barbers and barber logins. DELETE hides or deactivates; nothing is erased. */
+/** Admin: services, barbers and barber logins. Hide / deactivate with PUT active: false; DELETE removes for good. */
 @RestController
 @RequestMapping("/api/admin")
 @Tag(name = "Admin catalog", description = "Services, barbers and barber logins (admin only)")
@@ -71,9 +71,10 @@ public class AdminCatalogController {
 
     @DeleteMapping("/services/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Hide a service from the booking page")
-    public void hideService(@PathVariable String id) {
-        catalog.hideService(id);
+    @Operation(summary = "Delete a service", description = "Refused (409) while it has upcoming bookings; "
+            + "to take it off the booking page only, send PUT with active: false.")
+    public void deleteService(@PathVariable String id) {
+        catalog.deleteService(id);
     }
 
     @GetMapping("/barbers")
@@ -101,9 +102,10 @@ public class AdminCatalogController {
 
     @DeleteMapping("/barbers/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Deactivate a barber", description = "Refused (409) while they have upcoming bookings.")
-    public void deactivateBarber(@PathVariable String id) {
-        catalog.deactivateBarber(id);
+    @Operation(summary = "Delete a barber and their login", description = "Only for barbers without any bookings (409 "
+            + "otherwise); to stop new bookings, send PUT with active: false (refused while they have upcoming bookings).")
+    public void deleteBarber(@PathVariable String id) {
+        catalog.deleteBarber(id);
     }
 
     @PostMapping("/barbers/{id}/login")

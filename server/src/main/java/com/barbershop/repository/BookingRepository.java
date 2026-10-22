@@ -36,4 +36,10 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
 
     /** Bookings of a barber with this status that have not ended yet. */
     long countByBarberIdAndStatusAndEndsAtAfter(String barberId, BookingStatus status, Instant after);
+
+    /** Bookings of a service with this status that have not ended yet. */
+    long countByServiceIdAndStatusAndEndsAtAfter(String serviceId, BookingStatus status, Instant after);
+
+    /** Every booking a barber ever had (any status). */
+    long countByBarberId(String barberId);
 }

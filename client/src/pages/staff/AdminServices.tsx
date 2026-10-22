@@ -61,14 +61,18 @@ export function AdminServices() {
       .run(
         item.id,
         () =>
-          active
-            ? send(`/admin/services/${item.id}`, "PUT", { ...item, active: true })
-            : send(`/admin/services/${item.id}`, "DELETE"),
+          send(`/admin/services/${item.id}`, "PUT", { ...item, active }),
         active
           ? `${item.name} is bookable again.`
           : `${item.name} is hidden from the booking page.`,
       )
       .then((ok) => ok && reload())
+  const remove = (item: AdminService) => {
+    if (!window.confirm(`Delete ${item.name} for good? Past bookings keep its name and price.`)) return
+    action
+      .run(item.id, () => send(`/admin/services/${item.id}`, "DELETE"), `${item.name} was deleted.`)
+      .then((ok) => ok && reload())
+  }
   return (
     <div className="dashboard-content">
       <div className="dashboard-heading">
@@ -221,6 +225,13 @@ export function AdminServices() {
                   onClick={() => setActive(item, !item.active)}
                 >
                   {item.active ? "Hide" : "Show again"}
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={action.busy === item.id}
+                  onClick={() => remove(item)}
+                >
+                  Delete
                 </Button>
               </div>
             </article>

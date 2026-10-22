@@ -1,9 +1,10 @@
-import { Input, Select } from "../../components/ui"
+import { useState, type FormEvent } from "react"
+import { Button, Heading, Input, Select, Textarea } from "../../components/ui"
 import { ListToolbar, Pager } from "../../components/ListControls"
 import { useListQuery } from "../../lib/paging"
 import type { Page } from "../../lib/paging"
-import type { AdminBarber } from "../../lib/types"
-import { addDays, shopToday, useBookings, useStaffLoad } from "./staffUtils"
+import type { AdminBarber, StaffBooking } from "../../lib/types"
+import { addDays, send, shopToday, useAction, useBookings, useStaffLoad } from "./staffUtils"
 import { BookingRows, Feedback, Loading } from "./StaffUi"
 
 const bookingSorts: [string, string][] = [
@@ -27,6 +28,57 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
   })
   const data = useBookings(`${admin ? "/admin" : "/staff"}/bookings?${list.query}`, admin)
   const barbers = useStaffLoad<Page<AdminBarber>>(admin ? "/admin/barbers?size=100&sort=name,asc" : null)
+  // The admin corrects a booking's customer details, or deletes it
+  const [editing, setEditing] = useState<StaffBooking | null>(null)
+  const [draft, setDraft] = useState({ customerName: "", phone: "", email: "", notes: "" })
+  const edit = useAction()
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!editing) return
+    const ok = await edit.run(
+      "save",
+      () => send(`/admin/bookings/${editing.id}`, "PUT", draft),
+      `Booking ${editing.code} saved.`,
+    )
+    if (ok) {
+      setEditing(null)
+      data.reload()
+    }
+  }
+  function remove(booking: StaffBooking) {
+    if (
+      !window.confirm(
+        `Delete booking ${booking.code} for good? The customer is not told; to let them know, cancel it instead.`,
+      )
+    )
+      return
+    edit.run(booking.id, () => send(`/admin/bookings/${booking.id}`, "DELETE"), `Booking ${booking.code} deleted.`)
+      .then((ok) => ok && data.reload())
+  }
+  const adminActions = (booking: StaffBooking) => (
+    <>
+      {booking.anonymized ? null : (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setEditing(booking)
+            setDraft({
+              customerName: booking.customerName ?? "",
+              phone: booking.phone ?? "",
+              email: booking.email ?? "",
+              notes: booking.notes ?? "",
+            })
+            edit.clear()
+          }}
+        >
+          Edit
+        </Button>
+      )}
+      <Button variant="danger" disabled={edit.busy === booking.id} onClick={() => remove(booking)}>
+        Delete
+      </Button>
+    </>
+  )
   return (
     <>
       <ListToolbar
@@ -74,11 +126,66 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
           onChange={(e) => list.setFilter("to", e.target.value)}
         />
       </ListToolbar>
-      <Feedback error={data.action.error || data.error} />
+      {editing ? (
+        <form className="details-form admin-form" onSubmit={saveEdit}>
+          <Heading level={3}>Edit booking {editing.code}</Heading>
+          <p>
+            Time, barber and service stay as booked. To move the appointment, cancel it and book a new time.
+          </p>
+          <Input
+            label="Customer name"
+            required
+            maxLength={60}
+            value={draft.customerName}
+            error={edit.fieldErrors.customerName}
+            onChange={(e) => setDraft({ ...draft, customerName: e.target.value })}
+          />
+          <Input
+            label="Phone"
+            type="tel"
+            required
+            maxLength={30}
+            value={draft.phone}
+            error={edit.fieldErrors.phone}
+            onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+          />
+          <Input
+            label="Email (optional)"
+            type="email"
+            maxLength={120}
+            value={draft.email}
+            error={edit.fieldErrors.email}
+            onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+          />
+          <Textarea
+            label="Notes"
+            maxLength={300}
+            rows={3}
+            value={draft.notes}
+            error={edit.fieldErrors.notes}
+            onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+          />
+          <Feedback error={edit.error} />
+          <div className="row-actions">
+            <Button type="submit" loading={edit.busy === "save"}>
+              Save booking
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+              Cancel edit
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      <Feedback error={data.action.error || data.error || (editing ? "" : edit.error)} notice={editing ? "" : edit.notice} />
       {data.loading && !data.data ? (
         <Loading />
       ) : (
-        <BookingRows bookings={data.bookings} update={data.update} busy={data.action.busy} />
+        <BookingRows
+          bookings={data.bookings}
+          update={data.update}
+          busy={data.action.busy}
+          extraActions={admin ? adminActions : undefined}
+        />
       )}
       <Pager data={data.data} list={list} noun="booking" />
     </>

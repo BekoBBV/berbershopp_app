@@ -115,11 +115,20 @@ export function AdminBarbers() {
       .run(
         item.id,
         () =>
-          active
-            ? send(`/admin/barbers/${item.id}`, "PUT", { ...toDraft(item), active: true })
-            : send(`/admin/barbers/${item.id}`, "DELETE"),
+          send(`/admin/barbers/${item.id}`, "PUT", { ...toDraft(item), active }),
         active ? `${item.name} is back on the booking page.` : `${item.name} is deactivated.`,
       )
+      .then((ok) => ok && reload())
+  }
+  const remove = (item: AdminBarber) => {
+    if (
+      !window.confirm(
+        `Delete ${item.name} and their login for good? Only possible for barbers without any bookings.`,
+      )
+    )
+      return
+    action
+      .run(item.id, () => send(`/admin/barbers/${item.id}`, "DELETE"), `${item.name} was deleted.`)
       .then((ok) => ok && reload())
   }
   async function saveLogin(event: FormEvent) {
@@ -354,11 +363,18 @@ export function AdminBarbers() {
                   {item.username ? "Reset login" : "Create login"}
                 </Button>
                 <Button
-                  variant={item.active ? "danger" : "ghost"}
+                  variant="ghost"
                   loading={action.busy === item.id}
                   onClick={() => setActive(item, !item.active)}
                 >
                   {item.active ? "Deactivate" : "Reactivate"}
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={action.busy === item.id}
+                  onClick={() => remove(item)}
+                >
+                  Delete
                 </Button>
               </div>
             </article>

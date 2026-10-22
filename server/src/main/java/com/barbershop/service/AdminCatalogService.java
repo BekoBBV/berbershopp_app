@@ -41,8 +41,10 @@ import com.barbershop.repository.UserRepository;
 import com.barbershop.util.Paging;
 
 /**
- * The admin's side of services and barbers. Nothing is ever deleted: services are hidden
- * and barbers deactivated, so past bookings and stats keep their names.
+ * The admin's side of services and barbers. Usually services are hidden and barbers deactivated
+ * (PUT with active: false). Deleting for good is possible when nothing depends on them: a service
+ * without upcoming bookings (past bookings keep their own copy of the name and price), a barber
+ * without any bookings (so history and stats stay complete).
  */
 @Service
 public class AdminCatalogService {
@@ -108,10 +110,15 @@ public class AdminCatalogService {
     }
 
     /** Hides the service from the booking page. Existing bookings keep it. */
-    public void hideService(String id) {
+    public void deleteService(String id) {
         ServiceItem service = service(id);
-        setActive(service.getId(), false, ServiceItem.class);
-        log.info("Hid service {}", service.getName());
+        long upcoming = bookings.countByServiceIdAndStatusAndEndsAtAfter(id, BookingStatus.BOOKED, clock.instant());
+        if (upcoming > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT, service.getName() + " has " + upcoming
+                    + (upcoming == 1 ? " upcoming booking" : " upcoming bookings") + ". Hide it instead, or cancel them first.");
+        }
+        services.delete(service);
+        log.info("Deleted service {}", service.getName());
     }
 
     private void apply(ServiceItem service, ServiceRequest r) {
@@ -180,11 +187,17 @@ public class AdminCatalogService {
      * Takes the barber off the booking page and blocks their login. Refused while they still
      * have upcoming bookings: those need to be cancelled (or moved) first.
      */
-    public void deactivateBarber(String id) {
+    /** Deletes a barber who never had a booking, together with their login. */
+    public void deleteBarber(String id) {
         Barber barber = barber(id);
-        requireNoUpcomingBookings(barber);
-        setActive(barber.getId(), false, Barber.class);
-        log.info("Deactivated barber {}", barber.getName());
+        long history = bookings.countByBarberId(id);
+        if (history > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT, barber.getName() + " has " + history
+                    + (history == 1 ? " booking" : " bookings") + " in the shop's history. Deactivate them instead.");
+        }
+        users.findByBarberId(id).ifPresent(users::delete);
+        barbers.delete(barber);
+        log.info("Deleted barber {}", barber.getName());
     }
 
     /** Creates the barber's login, or changes the username and password of the existing one. */

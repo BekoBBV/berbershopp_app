@@ -137,18 +137,21 @@ type StaffBooking = {
 |---|---|---|
 | `GET /admin/bookings` | *page* + `barberId`, `from`, `to`, `status`; `q` and sort as for `/staff/bookings` | `Page<StaffBooking>` |
 | `PATCH /admin/bookings/{id}` | `{ status }` | `StaffBooking` |
+| `PUT /admin/bookings/{id}` | `{ customerName, phone, email \| null, notes \| null }` | `StaffBooking` (time, barber and service stay; `409` once the details were wiped for privacy) |
+| `DELETE /admin/bookings/{id}` | | `204`: gone for good, no email (cancel instead to tell the customer) |
 | `GET /admin/stats` | `?from&to` (default: this week, Monday to Sunday) | `Stats` |
 | `GET /admin/services` | *page* + `active`, `minPrice`, `maxPrice`; `q` = name, description, label; sort `order`, `name`, `price` | `Page<AdminService>` (including hidden ones) |
 | `POST /admin/services` | `{ name, description, price, label, palette }` | `201 AdminService` |
-| `PUT /admin/services/{id}` | same, plus optional `active` | `AdminService` |
-| `DELETE /admin/services/{id}` | | `204`: hides it (bookings keep their copy) |
+| `PUT /admin/services/{id}` | same, plus optional `active` (`false` hides it from the booking page) | `AdminService` |
+| `DELETE /admin/services/{id}` | | `204`: deleted for good (bookings keep their copy of name and price). `409` while it has upcoming bookings |
 | `GET /admin/barbers` | *page* + `active`, `day`; `q` = name, handle, specialty, bio; sort `order`, `name` | `Page<AdminBarber>` (including inactive ones) |
 | `POST /admin/barbers` | `{ name, handle, specialty, bio, photoUrl, accent, weeklyHours, exceptions }` | `201 AdminBarber` |
-| `PUT /admin/barbers/{id}` | same, plus optional `active` | `AdminBarber` |
-| `DELETE /admin/barbers/{id}` | | `204`: deactivates them and blocks their login (`409 CONFLICT` while they have upcoming bookings) |
+| `PUT /admin/barbers/{id}` | same, plus optional `active` (`false` deactivates them and blocks their login; `409` while they have upcoming bookings) | `AdminBarber` |
+| `DELETE /admin/barbers/{id}` | | `204`: deletes the barber and their login. Only for barbers without any bookings (`409` otherwise: deactivate them instead) |
 | `POST /admin/barbers/{id}/login` | `{ username (3–30 of a-z 0-9 . _ -), password (8+) }` | `201 { username }`: creates or resets their one login |
 | `GET /admin/reviews` | *page* + `status=pending\|approved` (all if left out), `minRating`; `q` = name, text; sort `date`, `rating`, `name` | `Page<AdminReview>`, newest first |
 | `PATCH /admin/reviews/{id}` | `{ approved }` | `AdminReview` |
+| `PUT /admin/reviews/{id}` | `{ name, rating, text, approved }` | `AdminReview` |
 | `DELETE /admin/reviews/{id}` | | `204` |
 | `GET /admin/messages` | *page* + `read` (true / false); `q` = name, contact, text; sort `date`, `name` | `Page<Message>`, newest first (deleted automatically after 90 days) |
 | `PATCH /admin/messages/{id}` | `{ read }` | `Message` |
