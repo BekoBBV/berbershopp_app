@@ -44,6 +44,7 @@ public class MessageController {
         message.setContact(request.contact().trim());
         message.setText(request.text().trim());
         message.setCreatedAt(clock.instant());
+        message.setSenderMessageNumber((int) messages.countByContactIgnoreCase(message.getContact()) + 1);
         messages.save(message);
     }
 }

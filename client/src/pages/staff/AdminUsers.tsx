@@ -7,11 +7,13 @@ import { useListQuery, type Page } from "../../lib/paging"
 import type { AdminBarber, AdminUser, Role } from "../../lib/types"
 import {
   formatDateTime,
+  plural,
   send,
   useAction,
   useStaffLoad,
 } from "../../features/staff/staffUtils"
 import { Feedback, Loading } from "../../features/staff/StaffUi"
+import { limits } from "../../lib/limits"
 
 const roleNames: Record<Role, string> = {
   USER: "Customer",
@@ -177,7 +179,7 @@ export function AdminUsers() {
             <Input
               label="Name"
               required
-              maxLength={60}
+              maxLength={limits["user.name"]}
               value={draft.name}
               error={fieldError.name}
               onChange={(e) => set({ name: e.target.value })}
@@ -186,7 +188,7 @@ export function AdminUsers() {
               label={editing ? "Email (their sign-in, can't be changed)" : "Email (their sign-in)"}
               type="email"
               required
-              maxLength={120}
+              maxLength={limits["user.email"]}
               disabled={!!editing}
               value={draft.email}
               error={fieldError.email}
@@ -196,7 +198,7 @@ export function AdminUsers() {
               label="Phone"
               type="tel"
               required
-              maxLength={30}
+              maxLength={limits["user.phone"]}
               value={draft.phone}
               error={fieldError.phone}
               onChange={(e) => set({ phone: e.target.value })}
@@ -224,7 +226,7 @@ export function AdminUsers() {
               required
               pattern="[A-Za-z0-9._\-]{3,30}"
               title="3-30 letters, digits, dots, dashes or underscores"
-              maxLength={30}
+              maxLength={limits["user.username"]}
               disabled={!!editing}
               value={draft.username}
               error={fieldError.username}
@@ -237,8 +239,8 @@ export function AdminUsers() {
           type="password"
           autoComplete="new-password"
           required={!editing}
-          minLength={8}
-          maxLength={200}
+          minLength={limits["user.passwordMin"]}
+          maxLength={limits["user.password"]}
           value={draft.password}
           error={fieldError.password}
           onChange={(e) => set({ password: e.target.value })}
@@ -317,7 +319,9 @@ export function AdminUsers() {
                       user.name ? user.username : "",
                       user.role === "BARBER" ? user.barberName : "",
                       user.phone,
-                      user.lastLoginAt ? `last signed in ${formatDateTime(user.lastLoginAt)}` : "never signed in",
+                      user.lastLoginAt
+                        ? `signed in ${plural(user.loginCount, "time")}, last ${formatDateTime(user.lastLoginAt)}`
+                        : "never signed in",
                     ]
                       .filter(Boolean)
                       .join(" · ")}

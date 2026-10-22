@@ -1,6 +1,6 @@
 # Fade Street API
 
-The REST API the React app talks to (`client/src/lib/api.ts` is the only place that calls it). Base path `/api`. While the server runs, the same endpoints can be tried in Swagger UI at http://localhost:8080/swagger-ui.html.
+The REST API the React app talks to (the data behind it: [database.md](database.md)) (`client/src/lib/api.ts` is the only place that calls it). Base path `/api`. While the server runs, the same endpoints can be tried in Swagger UI at http://localhost:8080/swagger-ui.html.
 
 - Dates are `YYYY-MM-DD` and times `HH:mm`, both in shop time (Europe/Sofia). `startsAt`, `endsAt`, `createdAt` and `expiresAt` are ISO UTC instants.
 - Prices are numbers in EUR.
@@ -173,9 +173,13 @@ type AdminUser = {
   id: string; username: string; role: "USER" | "BARBER" | "ADMIN"; active: boolean
   name: string | null; email: string | null; phone: string | null   // customers
   barberId: string | null; barberName: string | null                 // barbers
-  createdAt: string | null; lastLoginAt: string | null
+  createdAt: string | null; lastLoginAt: string | null; loginCount: number
 }
-type Message = { id: string; name: string; contact: string; text: string; read: boolean; createdAt: string }
+type Message = {
+  id: string; name: string; contact: string; text: string; read: boolean; createdAt: string
+  senderMessageNumber: number   // 1st, 2nd, … message from this email / phone
+  readAt: string | null
+}
 type Stats = {
   from: string; to: string
   bookings: number          // not cancelled

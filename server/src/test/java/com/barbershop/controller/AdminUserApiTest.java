@@ -147,6 +147,18 @@ class AdminUserApiTest extends ApiTest {
     }
 
     @Test
+    void countsSignIns() throws Exception {
+        String admin = adminBearer();
+        create(admin, CUSTOMER);
+        login("test-mila@example.com", "customer-password").andExpect(status().isOk());
+        login("test-mila@example.com", "customer-password").andExpect(status().isOk());
+        login("test-mila@example.com", "wrong-password").andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/users").header("Authorization", admin).param("q", "test-mila"))
+                .andExpect(jsonPath("$.items[0].loginCount").value(2))
+                .andExpect(jsonPath("$.items[0].lastLoginAt").isString());
+    }
+
+    @Test
     void onlyTheAdminManagesLogins() throws Exception {
         mvc.perform(get("/api/admin/users").header("Authorization", barberBearer("Sol"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());

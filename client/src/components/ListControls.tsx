@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 import type { ListQueryState, Page } from "../lib/paging"
 import { Button, Select } from "./ui"
+import { limits } from "../lib/limits"
 
 /**
  * The bar above every list: a search box, the list's own filters (children) and the sort order.
@@ -30,7 +31,7 @@ export function ListToolbar({
           <input
             type="search"
             value={list.q}
-            maxLength={100}
+            maxLength={limits["search.q"]}
             placeholder={placeholder}
             onChange={(e) => list.setQ(e.target.value)}
           />

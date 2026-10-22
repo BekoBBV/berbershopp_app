@@ -35,6 +35,8 @@ public class User {
 
     private Instant createdAt;
     private Instant lastLoginAt;
+    /** How many times this login has signed in (shown on the admin's users page). */
+    private int loginCount;
 
     public User() {
     }
@@ -81,4 +83,7 @@ public class User {
 
     public Instant getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
+
+    public int getLoginCount() { return loginCount; }
+    public void setLoginCount(int loginCount) { this.loginCount = loginCount; }
 }

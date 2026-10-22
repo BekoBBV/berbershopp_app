@@ -12,6 +12,7 @@ import {
   TimeInput,
 } from "../../components/ui"
 import { formatMoney } from "../../lib/data"
+import { limits } from "../../lib/limits"
 import type {
   BookingStatus,
   Day,
@@ -276,7 +277,7 @@ export function ScheduleEditor({
             ) : null}
             <Input
               label="Note"
-              maxLength={100}
+              maxLength={limits["exception.note"]}
               value={draft.note || ""}
               onChange={(e) => setDraft({ ...draft, note: e.target.value || null })}
             />

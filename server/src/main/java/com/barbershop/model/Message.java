@@ -17,6 +17,10 @@ public class Message {
     private String text;
     private boolean read;
     private Instant createdAt;
+    /** 1 for the first message from this email / phone, 2 for the second, … (helps spot repeat senders). */
+    private int senderMessageNumber = 1;
+    /** When the admin marked it read (null while unread). */
+    private Instant readAt;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -35,4 +39,10 @@ public class Message {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public int getSenderMessageNumber() { return senderMessageNumber; }
+    public void setSenderMessageNumber(int senderMessageNumber) { this.senderMessageNumber = senderMessageNumber; }
+
+    public Instant getReadAt() { return readAt; }
+    public void setReadAt(Instant readAt) { this.readAt = readAt; }
 }

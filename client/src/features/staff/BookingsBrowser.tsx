@@ -6,6 +6,7 @@ import type { Page } from "../../lib/paging"
 import type { AdminBarber, StaffBooking } from "../../lib/types"
 import { addDays, send, shopToday, useAction, useBookings, useStaffLoad } from "./staffUtils"
 import { BookingRows, Feedback, Loading } from "./StaffUi"
+import { limits } from "../../lib/limits"
 
 const bookingSorts: [string, string][] = [
   ["date,asc", "Date: earliest first"],
@@ -135,7 +136,7 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
           <Input
             label="Customer name"
             required
-            maxLength={60}
+            maxLength={limits["booking.customerName"]}
             value={draft.customerName}
             error={edit.fieldErrors.customerName}
             onChange={(e) => setDraft({ ...draft, customerName: e.target.value })}
@@ -144,7 +145,7 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
             label="Phone"
             type="tel"
             required
-            maxLength={30}
+            maxLength={limits["booking.phone"]}
             value={draft.phone}
             error={edit.fieldErrors.phone}
             onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
@@ -152,14 +153,14 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
           <Input
             label="Email (optional)"
             type="email"
-            maxLength={120}
+            maxLength={limits["booking.email"]}
             value={draft.email}
             error={edit.fieldErrors.email}
             onChange={(e) => setDraft({ ...draft, email: e.target.value })}
           />
           <Textarea
             label="Notes"
-            maxLength={300}
+            maxLength={limits["booking.notes"]}
             rows={3}
             value={draft.notes}
             error={edit.fieldErrors.notes}

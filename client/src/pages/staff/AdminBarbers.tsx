@@ -28,6 +28,7 @@ import {
   Loading,
   ScheduleEditor,
 } from "../../features/staff/StaffUi"
+import { limits } from "../../lib/limits"
 
 /** Admin: barbers, their hours and days off, deactivation and logins (/admin/barbers). */
 type BarberDraft = Omit<
@@ -157,14 +158,14 @@ export function AdminBarbers() {
         <Input
           label="Name"
           required
-          maxLength={60}
+          maxLength={limits["barber.name"]}
           value={draft.name}
           error={fieldError.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
         <Input
           label="Handle"
-          maxLength={40}
+          maxLength={limits["barber.handle"]}
           placeholder="@handle"
           value={draft.handle}
           error={fieldError.handle}
@@ -172,19 +173,20 @@ export function AdminBarbers() {
         />
         <Input
           label="Specialty"
-          maxLength={60}
+          maxLength={limits["barber.specialty"]}
           value={draft.specialty}
           error={fieldError.specialty}
           onChange={(e) => setDraft({ ...draft, specialty: e.target.value })}
         />
         <Textarea
           label="Bio"
-          maxLength={500}
+          maxLength={limits["barber.bio"]}
           value={draft.bio}
           onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
         />
         <Input
           label="Photo URL"
+          maxLength={limits["barber.photoUrl"]}
           placeholder="https://… or /barbers/photo.jpg"
           value={draft.photoUrl || ""}
           error={fieldError.photoUrl}
@@ -251,6 +253,7 @@ export function AdminBarbers() {
             autoComplete="off"
             pattern="[A-Za-z0-9._\-]{3,30}"
             title="3–30 letters, digits, dots, dashes or underscores"
+            maxLength={limits["barberLogin.username"]}
             value={username}
             error={login.fieldErrors.username}
             onChange={(e) => setUsername(e.target.value)}
@@ -259,7 +262,8 @@ export function AdminBarbers() {
             label="New password"
             type="password"
             required
-            minLength={8}
+            minLength={limits["user.passwordMin"]}
+            maxLength={limits["user.password"]}
             autoComplete="new-password"
             value={password}
             error={login.fieldErrors.password}

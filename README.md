@@ -61,6 +61,7 @@ Customers book online as a guest or with their own account; barbers and the owne
 | Database | MongoDB Atlas |
 | Design | Figma Make prototype, then a full [Figma design file](https://www.figma.com/design/16UqZVoo4Ju8Sp5sACBgen) (desktop + mobile, clickable) |
 | API docs | Swagger UI (springdoc-openapi) and [docs/api.md](docs/api.md) |
+| Data model | [docs/database.md](docs/database.md): every collection with its fields, types, required fields and limits |
 | Tests & CI | JUnit + Spring Boot Test, Vitest, GitHub Actions |
 
 ## How it fits together
@@ -201,7 +202,7 @@ cd server
 
 Stop a running `spring-boot:run` first: the test build replaces the class files, and the dev server's automatic restart can catch them half-built (it then answers every request with 401 until restarted).
 
-The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), paging / sorting / search on every list (who may search, filters, sort order, bad parameters), users & rights (every kind of login, role changes signing people out, blocking, password resets, the admin can't lock themselves out), create / read / update / delete on every collection with its guards, status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), paging / sorting / search on every list (who may search, filters, sort order, bad parameters), users & rights (every kind of login, role changes signing people out, blocking, password resets, the admin can't lock themselves out), create / read / update / delete on every collection with its guards, the website's field limits matching the server's (`LimitsSyncTest`), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 The frontend has unit tests for the form checks and date helpers:
 

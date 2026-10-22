@@ -17,10 +17,11 @@ public record AdminUserDto(
         String barberId,
         String barberName,
         Instant createdAt,
-        Instant lastLoginAt) {
+        Instant lastLoginAt,
+        int loginCount) {
 
     public static AdminUserDto from(User u, String barberName) {
         return new AdminUserDto(u.getId(), u.getUsername(), u.getRole(), u.isActive(), u.getName(), u.getEmail(),
-                u.getPhone(), u.getBarberId(), barberName, u.getCreatedAt(), u.getLastLoginAt());
+                u.getPhone(), u.getBarberId(), barberName, u.getCreatedAt(), u.getLastLoginAt(), u.getLoginCount());
     }
 }

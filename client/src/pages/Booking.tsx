@@ -44,6 +44,7 @@ import type {
   Service,
 } from "../lib/types"
 import { usePageTitle } from "../lib/usePageTitle"
+import { limits } from "../lib/limits"
 
 const steps = ["Service", "Barber", "Time", "Details"]
 const weekdays: Day[] = [
@@ -573,7 +574,7 @@ export function DetailsStep() {
             name="customerName"
             autoComplete="name"
             required
-            maxLength={60}
+            maxLength={limits["booking.customerName"]}
             value={draft.customer.name}
             error={checks.errorFor("customerName")}
             onChange={(e) =>
@@ -586,7 +587,7 @@ export function DetailsStep() {
             type="tel"
             autoComplete="tel"
             required
-            maxLength={30}
+            maxLength={limits["booking.phone"]}
             value={draft.customer.phone}
             error={checks.errorFor("phone")}
             onChange={(e) =>
@@ -598,7 +599,7 @@ export function DetailsStep() {
             name="email"
             type="email"
             autoComplete="email"
-            maxLength={120}
+            maxLength={limits["booking.email"]}
             value={draft.customer.email}
             error={checks.errorFor("email")}
             onChange={(e) =>
@@ -609,7 +610,7 @@ export function DetailsStep() {
         <Textarea
           label="Anything your barber should know?"
           name="notes"
-          maxLength={300}
+          maxLength={limits["booking.notes"]}
           error={checks.errorFor("notes")}
           rows={4}
           value={draft.customer.notes}

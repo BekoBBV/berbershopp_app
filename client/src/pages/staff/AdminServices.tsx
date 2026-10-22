@@ -12,6 +12,7 @@ import {
   useStaffLoad,
 } from "../../features/staff/staffUtils"
 import { Feedback, Loading } from "../../features/staff/StaffUi"
+import { limits } from "../../lib/limits"
 
 /** Admin: add, edit, hide and show services (/admin/services). */
 type ServiceDraft = Pick<
@@ -86,14 +87,14 @@ export function AdminServices() {
         <Input
           label="Name"
           required
-          maxLength={60}
+          maxLength={limits["service.name"]}
           value={draft.name}
           error={fieldError.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
         <Input
           label="Description"
-          maxLength={300}
+          maxLength={limits["service.description"]}
           value={draft.description}
           error={fieldError.description}
           onChange={(e) => setDraft({ ...draft, description: e.target.value })}
@@ -111,7 +112,7 @@ export function AdminServices() {
         />
         <Input
           label="Label"
-          maxLength={12}
+          maxLength={limits["service.label"]}
           placeholder="MD 06"
           value={draft.label}
           error={fieldError.label}

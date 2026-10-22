@@ -107,7 +107,7 @@ public class AuthService {
         }
         // Only this field is written, so a password reset at the same moment is never undone
         mongo.updateFirst(Query.query(Criteria.where("_id").is(user.getId())),
-                new Update().set("lastLoginAt", clock.instant()), User.class);
+                new Update().set("lastLoginAt", clock.instant()).inc("loginCount", 1), User.class);
         log.info("Login: {} ({})", user.getUsername(), user.getRole());
         return issueToken(user);
     }
@@ -134,6 +134,7 @@ public class AuthService {
         Instant now = clock.instant();
         user.setCreatedAt(now);
         user.setLastLoginAt(now);
+        user.setLoginCount(1);
         if (users.findByUsername(email).isPresent()) {
             throw emailTaken();
         }

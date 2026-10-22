@@ -90,7 +90,7 @@ Staff (`/api/staff/*`, JWT required)
 | 4 | ✅ **Staff & admin area** — JWT login (barber / admin roles), own bookings + status, hours & days off, all bookings, services, barbers + logins, reviews/messages, weekly stats, demo logins | Day 5–6 | Owner side working |
 | 5 | ✅ **Extras & polish** — reminder email, hours/booking clash warning, login limits, staff screens split, accessibility, phone pass, page titles, inline form checks | Day 6 | Feature-complete |
 | 6 | ✅ **Testing, docs, polish** — GitHub Actions CI, frontend unit tests, --reset-demo, one-app mode, prod profile, final README with screenshots, demo script (deploy left out for now) | Day 7 | Submittable project |
-| 7 | **Course requirements** — 7.1 ✅ customer accounts (USER role, sign up / sign in with email, My bookings, guest booking kept) · 7.2 ✅ paging, sorting, search on every list · 7.3 ✅ admin users & rights page · 7.4 ✅ full CRUD · 7.5 database rules (validators, field limits) · 7.6 course repo + README | — | Meets the coursework rules |
+| 7 | **Course requirements** — 7.1 ✅ customer accounts (USER role, sign up / sign in with email, My bookings, guest booking kept) · 7.2 ✅ paging, sorting, search on every list · 7.3 ✅ admin users & rights page · 7.4 ✅ full CRUD · 7.5 ✅ field rules in the app (no database changes), limits test, docs/database.md · 7.6 course repo + README | — | Meets the coursework rules |
 
 ### Figma screens (Phase 1)
 Desktop + mobile: Home · Services & Prices · Barbers · Gallery · Book (4 steps + confirmation) · Manage booking · Contact

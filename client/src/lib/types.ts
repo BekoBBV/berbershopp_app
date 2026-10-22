@@ -80,6 +80,10 @@ export type Message = {
   text: string
   read: boolean
   createdAt: string
+  /** 1 = first message from this email / phone, 2 = second, … */
+  senderMessageNumber: number
+  /** When it was marked read (null while unread) */
+  readAt: string | null
 }
 export type Availability = {
   serviceId: string
@@ -170,4 +174,5 @@ export type AdminUser = {
   barberName: string | null
   createdAt: string | null
   lastLoginAt: string | null
+  loginCount: number
 }

@@ -39,6 +39,7 @@ import {
 } from "../lib/validation"
 import type { Barber, Review, Service } from "../lib/types"
 import { usePageTitle } from "../lib/usePageTitle"
+import { limits } from "../lib/limits"
 
 const initials = (name: string) =>
   name
@@ -544,7 +545,7 @@ export default function Home() {
                       name="name"
                       label="Name"
                       required
-                      maxLength={60}
+                      maxLength={limits["review.name"]}
                       error={reviewForm.errorFor("name")}
                     />
                     <StarPicker error={reviewForm.errorFor("rating")} />
@@ -553,7 +554,7 @@ export default function Home() {
                       label="Your review"
                       rows={4}
                       required
-                      maxLength={500}
+                      maxLength={limits["review.text"]}
                       error={reviewForm.errorFor("text")}
                     />
                     {reviewForm.error ? (
@@ -656,14 +657,14 @@ export default function Home() {
                       name="name"
                       label="Name"
                       required
-                      maxLength={60}
+                      maxLength={limits["message.name"]}
                       error={messageForm.errorFor("name")}
                     />
                     <Input
                       name="contact"
                       label="Email or phone"
                       required
-                      maxLength={120}
+                      maxLength={limits["message.contact"]}
                       error={messageForm.errorFor("contact")}
                     />
                     <Textarea
@@ -671,7 +672,7 @@ export default function Home() {
                       label="Message"
                       rows={5}
                       required
-                      maxLength={1000}
+                      maxLength={limits["message.text"]}
                       error={messageForm.errorFor("text")}
                     />
                     {messageForm.error ? (

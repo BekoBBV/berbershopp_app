@@ -1,5 +1,6 @@
 package com.barbershop.controller;
 
+import java.time.Clock;
 import java.time.LocalDate;
 
 import org.springdoc.core.annotations.ParameterObject;
@@ -59,14 +60,16 @@ public class AdminController {
     private final ReviewRepository reviews;
     private final MessageRepository messages;
     private final InboxService inbox;
+    private final Clock clock;
 
     public AdminController(StaffBookingService staffBookings, StatsService stats, ReviewRepository reviews,
-            MessageRepository messages, InboxService inbox) {
+            MessageRepository messages, InboxService inbox, Clock clock) {
         this.staffBookings = staffBookings;
         this.stats = stats;
         this.reviews = reviews;
         this.messages = messages;
         this.inbox = inbox;
+        this.clock = clock;
     }
 
     // ---- Bookings ----
@@ -171,6 +174,7 @@ public class AdminController {
     public MessageDto updateMessage(@PathVariable String id, @Valid @RequestBody MessageUpdateRequest request) {
         Message message = message(id);
         message.setRead(request.read());
+        message.setReadAt(request.read() ? clock.instant() : null);
         return MessageDto.from(messages.save(message));
     }
 

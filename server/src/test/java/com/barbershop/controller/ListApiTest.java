@@ -135,6 +135,31 @@ class ListApiTest extends ApiTest {
     }
 
     @Test
+    void messagesAreNumberedPerContactAndRememberWhenTheyWereRead() throws Exception {
+        for (String contact : new String[] { "vera@example.com", "VERA@example.com", "someone@example.com" }) {
+            mvc.perform(post("/api/messages").contentType(MediaType.APPLICATION_JSON)
+                    .with(request -> {
+                        request.setRemoteAddr(visitor);
+                        return request;
+                    })
+                    .content("{\"name\":\"Vera\",\"contact\":\"%s\",\"text\":\"Hi\"}".formatted(contact)))
+                    .andExpect(status().isCreated());
+        }
+        String admin = adminBearer();
+        String body = mvc.perform(as(admin, get("/api/admin/messages").param("sort", "date,asc")))
+                .andExpect(jsonPath("$.items[0].senderMessageNumber").value(1))
+                .andExpect(jsonPath("$.items[1].senderMessageNumber").value(2)) // same email, other case
+                .andExpect(jsonPath("$.items[2].senderMessageNumber").value(1))
+                .andExpect(jsonPath("$.items[0].readAt").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.items[0].id");
+        mvc.perform(as(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/admin/messages/" + id))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"read\":true}"))
+                .andExpect(jsonPath("$.read").value(true))
+                .andExpect(jsonPath("$.readAt").isString());
+    }
+
+    @Test
     void adminInboxAndCatalogFilters() throws Exception {
         messages.save(message("Boris", "Do you do kids cuts?", true));
         messages.save(message("Vera", "Parking nearby?", false));

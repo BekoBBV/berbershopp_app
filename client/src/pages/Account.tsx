@@ -27,6 +27,7 @@ import {
   useFieldChecks,
   type FieldErrors,
 } from "../lib/validation"
+import { limits } from "../lib/limits"
 
 /** Where to go after signing in: back to the booking form if the customer came from there. */
 function useBackTo() {
@@ -149,7 +150,7 @@ export function AccountSignIn() {
           type="email"
           autoComplete="email"
           required
-          maxLength={120}
+          maxLength={limits["account.email"]}
           value={email}
           error={checks.errorFor("email")}
           onChange={(e) => setEmail(e.target.value)}
@@ -160,7 +161,7 @@ export function AccountSignIn() {
           type="password"
           autoComplete="current-password"
           required
-          maxLength={200}
+          maxLength={limits["login.password"]}
           value={password}
           error={checks.errorFor("password")}
           onChange={(e) => setPassword(e.target.value)}
@@ -242,14 +243,14 @@ export function AccountRegister() {
         onBlur={checks.onBlur}
         onChange={checks.onChange}
       >
-        <Input label="Name" autoComplete="name" required maxLength={60} {...field("name")} />
+        <Input label="Name" autoComplete="name" required maxLength={limits["account.name"]} {...field("name")} />
         <Input
           label="Phone"
           type="tel"
           autoComplete="tel"
           placeholder="0888 123 456"
           required
-          maxLength={30}
+          maxLength={limits["account.phone"]}
           {...field("phone")}
         />
         <Input
@@ -257,7 +258,7 @@ export function AccountRegister() {
           type="email"
           autoComplete="email"
           required
-          maxLength={120}
+          maxLength={limits["account.email"]}
           {...field("email")}
         />
         <Input
@@ -265,8 +266,8 @@ export function AccountRegister() {
           type="password"
           autoComplete="new-password"
           required
-          minLength={8}
-          maxLength={200}
+          minLength={limits["account.passwordMin"]}
+          maxLength={limits["account.password"]}
           {...field("password")}
         />
         {error ? <p className="form-error">{error}</p> : null}

@@ -10,6 +10,7 @@ import {
   useStaffLoad,
 } from "../../features/staff/staffUtils"
 import { Feedback, Loading } from "../../features/staff/StaffUi"
+import { limits } from "../../lib/limits"
 
 /** Admin: review moderation (/admin/reviews) and contact messages (/admin/messages). */
 export function AdminReviews() {
@@ -60,7 +61,7 @@ export function AdminReviews() {
           <Input
             label="Name"
             required
-            maxLength={60}
+            maxLength={limits["review.name"]}
             value={draft.name}
             error={action.fieldErrors.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -79,7 +80,7 @@ export function AdminReviews() {
           <Textarea
             label="Review"
             required
-            maxLength={500}
+            maxLength={limits["review.text"]}
             rows={4}
             value={draft.text}
             error={action.fieldErrors.text}
@@ -194,6 +195,10 @@ export function AdminReviews() {
   )
 }
 
+/** 2 → "2nd", 3 → "3rd", 11 → "11th" */
+const ordinal = (n: number) =>
+  n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th")
+
 export function AdminMessages() {
   const list = useListQuery({ sort: "date,desc", filters: { read: "" } })
   const load = useStaffLoad<Page<Message>>(`/admin/messages?${list.query}`)
@@ -267,6 +272,8 @@ export function AdminMessages() {
                     {item.contact}
                   </a>{" "}
                   · {formatDateTime(item.createdAt)}
+                  {item.senderMessageNumber > 1 ? ` · ${ordinal(item.senderMessageNumber)} message from this contact` : ""}
+                  {item.readAt ? ` · read ${formatDateTime(item.readAt)}` : ""}
                 </p>
                 <p>{item.text}</p>
               </div>

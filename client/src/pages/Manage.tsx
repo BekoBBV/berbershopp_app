@@ -22,6 +22,7 @@ import { formatAppointment, formatMoney, shop } from "../lib/data"
 import type { Booking } from "../lib/types"
 import { usePageTitle } from "../lib/usePageTitle"
 import { checkLookup, useFieldChecks } from "../lib/validation"
+import { limits } from "../lib/limits"
 
 const initials = (name: string) =>
   name
@@ -194,7 +195,7 @@ export function CancellationLookup() {
             placeholder="FS-7K3QXM"
             autoComplete="off"
             required
-            maxLength={20}
+            maxLength={limits["lookup.code"]}
             value={code}
             error={checks.errorFor("code")}
             onChange={(event) => setCode(event.target.value)}
@@ -206,7 +207,7 @@ export function CancellationLookup() {
             placeholder="0888 123 456"
             autoComplete="tel"
             required
-            maxLength={30}
+            maxLength={limits["lookup.phone"]}
             value={phone}
             error={checks.errorFor("phone")}
             onChange={(event) => setPhone(event.target.value)}

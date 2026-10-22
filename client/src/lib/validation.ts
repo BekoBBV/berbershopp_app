@@ -1,4 +1,5 @@
 import { useState, type FocusEvent, type FormEvent } from "react"
+import { limits } from "./limits"
 
 /**
  * Form checks that mirror the server's rules, so mistakes show while filling the form
@@ -41,7 +42,7 @@ export const checkBooking = (c: {
   only({
     customerName:
       (!c.name.trim() && "Please enter your name.") ||
-      (c.name.length > 60 && tooLong(60)),
+      (c.name.length > limits["booking.customerName"] && tooLong(limits["booking.customerName"])),
     phone:
       (!c.phone.trim() && "Please enter your phone number.") ||
       (!isPhone(c.phone) && PHONE_HINT),
@@ -49,8 +50,8 @@ export const checkBooking = (c: {
       (c.email.trim() !== "" &&
         !isEmail(c.email) &&
         "That email doesn't look right.") ||
-      (c.email.length > 120 && tooLong(120)),
-    notes: c.notes.length > 300 && tooLong(300),
+      (c.email.length > limits["booking.email"] && tooLong(limits["booking.email"])),
+    notes: c.notes.length > limits["booking.notes"] && tooLong(limits["booking.notes"]),
   })
 
 export const checkReview = (data: FormData) => {
@@ -148,15 +149,15 @@ export const checkRegister = (c: {
   only({
     name:
       (!c.name.trim() && "Please enter your name.") ||
-      (c.name.length > 60 && tooLong(60)),
+      (c.name.length > limits["account.name"] && tooLong(limits["account.name"])),
     phone:
       (!c.phone.trim() && "Please enter your phone number.") ||
       (!isPhone(c.phone) && PHONE_HINT),
     email:
       (!c.email.trim() && "Please enter your email.") ||
       (!isEmail(c.email) && "That email doesn't look right.") ||
-      (c.email.length > 120 && tooLong(120)),
+      (c.email.length > limits["account.email"] && tooLong(limits["account.email"])),
     password:
-      (c.password.length < 8 && "Use at least 8 characters.") ||
-      (c.password.length > 200 && tooLong(200)),
+      (c.password.length < limits["account.passwordMin"] && `Use at least ${limits["account.passwordMin"]} characters.`) ||
+      (c.password.length > limits["account.password"] && tooLong(limits["account.password"])),
   })
