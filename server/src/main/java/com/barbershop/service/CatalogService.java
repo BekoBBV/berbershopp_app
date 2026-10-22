@@ -37,10 +37,16 @@ public class CatalogService {
     static final Map<String, String> SERVICE_SORTS = Map.of("order", "sortOrder", "name", "name", "price", "price");
     static final Map<String, String> BARBER_SORTS = Map.of("order", "sortOrder", "name", "name");
 
-    /** Active services matching the search text (name or description) and price range. */
-    public PageDto<ServiceItem> searchServices(String text, BigDecimal minPrice, BigDecimal maxPrice, ListQuery list) {
+    /**
+     * Services matching the search text (name, description, label) and price range; {@code active}
+     * true for the booking page's services, false for hidden ones, null for both (admin).
+     */
+    public PageDto<ServiceItem> searchServices(String text, Boolean active, BigDecimal minPrice, BigDecimal maxPrice,
+            ListQuery list) {
         List<Criteria> filters = Paging.filters();
-        filters.add(Criteria.where("active").is(true));
+        if (active != null) {
+            filters.add(Criteria.where("active").is(active));
+        }
         if (text != null) {
             filters.add(Paging.contains(text, "name", "description", "label"));
         }

@@ -13,7 +13,7 @@ Every list below marked *page* takes the same query parameters and answers with 
 | Parameter | Meaning |
 |---|---|
 | `page` | Page number, starting at 0 (default 0) |
-| `size` | Items per page, 1–100 (default 10) |
+| `size` | Items per page, 1–500 (default 10) |
 | `sort` | `field,asc` or `field,desc`; the allowed fields are listed with each endpoint |
 | `q` | Search text (not case-sensitive, taken literally) |
 
@@ -21,7 +21,7 @@ Every list below marked *page* takes the same query parameters and answers with 
 type Page<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
 ```
 
-An unknown sort field, a page below 0 or a size above 100 is `400 VALIDATION_FAILED`. Guests get the plain public lists; searching, sorting and paging them (`/services/search`, `/barbers/search`, `/reviews/search`) needs any signed-in token.
+An unknown sort field, a page below 0 or a size above 500 is `400 VALIDATION_FAILED`. Guests get the plain public lists; searching, sorting and paging them (`/services/search`, `/barbers/search`, `/reviews/search`) needs any signed-in token.
 
 ## Errors
 

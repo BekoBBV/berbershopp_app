@@ -505,20 +505,27 @@ export function DetailsStep() {
     setErrorCode(undefined)
     setFieldErrors({})
     try {
-      const result = await api<Booking>("/bookings", {
-        method: "POST",
-        token: customer?.token, // signed in: the booking also goes to My bookings
-        body: JSON.stringify({
-          serviceId: draft.serviceId,
-          barberId: draft.barberId === "any" ? null : draft.barberId,
-          date: draft.slot!.date,
-          time: draft.slot!.time,
-          customerName: draft.customer.name,
-          phone: draft.customer.phone,
-          email: draft.customer.email || null,
-          notes: draft.customer.notes || null,
-        }),
+      const body = JSON.stringify({
+        serviceId: draft.serviceId,
+        barberId: draft.barberId === "any" ? null : draft.barberId,
+        date: draft.slot!.date,
+        time: draft.slot!.time,
+        customerName: draft.customer.name,
+        phone: draft.customer.phone,
+        email: draft.customer.email || null,
+        notes: draft.customer.notes || null,
       })
+      // Signed in: the booking also goes to My bookings
+      const book = (token?: string) => api<Booking>("/bookings", { method: "POST", token, body })
+      let result: Booking
+      try {
+        result = await book(customer?.token)
+      } catch (reason) {
+        // The sign-in is no longer valid (e.g. password reset or account blocked; api() signs it out):
+        // booking needs no account, so book as a guest instead of losing the booking
+        if (!(customer && reason instanceof ApiError && reason.status === 401)) throw reason
+        result = await book()
+      }
       try {
         // Lets the confirmation survive a page refresh; optional if storage is blocked
         sessionStorage.setItem(

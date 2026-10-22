@@ -59,10 +59,11 @@ public class AdminCatalogService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final MongoTemplate mongo;
+    private final CatalogService catalog;
 
     public AdminCatalogService(ServiceItemRepository services, BarberRepository barbers, BookingRepository bookings,
             UserRepository users, ScheduleService schedules, PasswordEncoder passwordEncoder, Clock clock,
-            MongoTemplate mongo) {
+            MongoTemplate mongo, CatalogService catalog) {
         this.services = services;
         this.barbers = barbers;
         this.bookings = bookings;
@@ -71,6 +72,7 @@ public class AdminCatalogService {
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.mongo = mongo;
+        this.catalog = catalog;
     }
 
     // ---- Services ----
@@ -78,21 +80,8 @@ public class AdminCatalogService {
     /** All services (hidden ones too) matching the search text, price range and shown/hidden state. */
     public PageDto<AdminServiceDto> searchServices(String text, Boolean active, BigDecimal minPrice, BigDecimal maxPrice,
             ListQuery list) {
-        List<Criteria> filters = Paging.filters();
-        if (text != null) {
-            filters.add(Paging.contains(text, "name", "description", "label"));
-        }
-        if (active != null) {
-            filters.add(Criteria.where("active").is(active));
-        }
-        if (minPrice != null) {
-            filters.add(Criteria.where("price").gte(minPrice));
-        }
-        if (maxPrice != null) {
-            filters.add(Criteria.where("price").lte(maxPrice));
-        }
-        return Paging.find(mongo, ServiceItem.class, filters, list, CatalogService.SERVICE_SORTS, "order,asc",
-                page -> page.stream().map(AdminServiceDto::from).toList());
+        return catalog.searchServices(text, active, minPrice, maxPrice, list)
+                .map(page -> page.stream().map(AdminServiceDto::from).toList());
     }
 
     public AdminServiceDto createService(ServiceRequest request) {
@@ -156,8 +145,7 @@ public class AdminCatalogService {
 
     /** One page of barbers with their login names and clashes, loaded with one query each. */
     private List<AdminBarberDto> toDtos(List<Barber> page) {
-        Map<String, String> usernames = users.findAll().stream()
-                .filter(u -> u.getBarberId() != null)
+        Map<String, String> usernames = users.findByBarberIdIn(page.stream().map(Barber::getId).toList()).stream()
                 .collect(Collectors.toMap(User::getBarberId, User::getUsername, (a, b) -> a));
         Map<String, List<StaffBookingDto>> conflicts = schedules.conflicts(page);
         return page.stream()

@@ -99,6 +99,7 @@ public class AdminUserService {
     /** Changes a login's role, blocks / unblocks it and (for customers) their contact details. */
     public AdminUserDto update(String id, AdminUserRequest request, String adminUsername) {
         User user = user(id);
+        User original = user(id);
         boolean roleChanged = request.role() != user.getRole();
         boolean blocking = Boolean.FALSE.equals(request.active()) && user.isActive();
         if (user.getUsername().equals(adminUsername) && (roleChanged || blocking)) {
@@ -125,16 +126,22 @@ public class AdminUserService {
         if (roleChanged) {
             user.setPasswordChangedAt(clock.instant()); // the old token still names the old role: sign in again
         }
+        boolean wasActiveAdmin = original.getRole() == Role.ADMIN && original.isActive();
         User saved = save(user);
+        if (wasActiveAdmin && (saved.getRole() != Role.ADMIN || !saved.isActive()) && activeAdmins() == 0) {
+            save(original); // another admin was removed at the same moment: undo
+            throw conflict("The shop needs at least one active admin. Make someone else admin first.");
+        }
         log.info("Admin set '{}' to {}{}", saved.getUsername(), saved.getRole(), saved.isActive() ? "" : " (blocked)");
         return toDto(saved);
     }
 
     public void setPassword(String id, String password) {
         User user = user(id);
-        user.setPasswordHash(passwordEncoder.encode(password));
-        user.setPasswordChangedAt(clock.instant()); // signs out sessions that used the old password
-        users.save(user);
+        // Only these fields are written, so a sign-in or another change at the same moment is kept
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(id)), new Update()
+                .set("passwordHash", passwordEncoder.encode(password))
+                .set("passwordChangedAt", clock.instant()), User.class); // signs out sessions using the old password
         log.info("Admin reset the password of '{}'", user.getUsername());
     }
 
@@ -147,8 +154,12 @@ public class AdminUserService {
         if (isLastActiveAdmin(user)) {
             throw conflict("The shop needs at least one active admin.");
         }
-        mongo.updateMulti(Query.query(Criteria.where("userId").is(user.getId())), new Update().unset("userId"), Booking.class);
         users.delete(user);
+        if (user.getRole() == Role.ADMIN && user.isActive() && activeAdmins() == 0) {
+            users.save(user); // another admin was removed at the same moment: undo
+            throw conflict("The shop needs at least one active admin.");
+        }
+        mongo.updateMulti(Query.query(Criteria.where("userId").is(user.getId())), new Update().unset("userId"), Booking.class);
         log.info("Admin deleted login '{}'", user.getUsername());
     }
 
@@ -156,7 +167,11 @@ public class AdminUserService {
         if (user.getRole() != Role.ADMIN || !user.isActive()) {
             return false;
         }
-        return mongo.count(Query.query(Criteria.where("role").is(Role.ADMIN).and("active").is(true)), User.class) <= 1;
+        return activeAdmins() <= 1;
+    }
+
+    private long activeAdmins() {
+        return mongo.count(Query.query(Criteria.where("role").is(Role.ADMIN).and("active").is(true)), User.class);
     }
 
     private void applyCustomerDetails(User user, AdminUserRequest r, boolean creating) {

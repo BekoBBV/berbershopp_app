@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
  */
 public record ListQuery(
         @Min(0) @Schema(description = "Page number, starting at 0", example = "0") Integer page,
-        @Min(1) @Max(100) @Schema(description = "Items per page (1-100)", example = "10") Integer size,
+        @Min(1) @Max(500) @Schema(description = "Items per page (1-500)", example = "10") Integer size,
         @Pattern(regexp = "[A-Za-z]{1,30}(,(asc|desc))?", message = "use field or field,asc / field,desc")
         @Schema(description = "Sort field and direction, e.g. price,desc", example = "name,asc") String sort,
         @Size(max = 100) @Schema(description = "Search text") String q) {

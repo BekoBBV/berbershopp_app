@@ -23,8 +23,9 @@ import { BookingsBrowser } from "../../features/staff/BookingsBrowser"
 
 /** The barber's own pages: today / upcoming bookings (/staff) and working hours (/staff/hours). */
 export function BarberDashboard() {
-  // The overview: everything from the last week to 30 days ahead (the default range) in one page
-  const data = useBookings("/staff/bookings?size=100", false)
+  // The overview: everything from the last week to 30 days ahead (the default range) in one page.
+  // 500 covers it even for a full chair every day (37 days × at most 11 one-hour slots)
+  const data = useBookings("/staff/bookings?size=500", false)
   const now = useNow()
   const awaiting = data.bookings.filter((b) => b.awaitingStatus)
   // Still to come (including cancelled ones, so the barber sees what changed) or in progress

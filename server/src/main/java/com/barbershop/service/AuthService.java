@@ -117,7 +117,8 @@ public class AuthService {
      * account per email address.
      */
     public LoginResponse register(RegisterRequest request, String visitor) {
-        if (!signupsByVisitor.tryRecord(visitor, maxSignupsPerHour)) {
+        // Only accounts actually created count, so typing mistakes don't use up the allowance
+        if (signupsByVisitor.count(visitor) >= maxSignupsPerHour) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_SUBMISSIONS,
                     "Several accounts were created from this device already. Please try again in an hour.");
         }
@@ -143,6 +144,7 @@ public class AuthService {
         } catch (DuplicateKeyException e) {
             throw emailTaken(); // registered at the same moment
         }
+        signupsByVisitor.record(visitor);
         log.info("New customer account {}", email);
         return issueToken(user);
     }

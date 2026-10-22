@@ -19,6 +19,8 @@ public class Message {
     private Instant createdAt;
     /** 1 for the first message from this email / phone, 2 for the second, … (helps spot repeat senders). */
     private int senderMessageNumber = 1;
+    /** The contact in one form (phone as +359…, email in lower case), to count messages per sender. */
+    private String senderKey;
     /** When the admin marked it read (null while unread). */
     private Instant readAt;
 
@@ -42,6 +44,9 @@ public class Message {
 
     public int getSenderMessageNumber() { return senderMessageNumber; }
     public void setSenderMessageNumber(int senderMessageNumber) { this.senderMessageNumber = senderMessageNumber; }
+
+    public String getSenderKey() { return senderKey; }
+    public void setSenderKey(String senderKey) { this.senderKey = senderKey; }
 
     public Instant getReadAt() { return readAt; }
     public void setReadAt(Instant readAt) { this.readAt = readAt; }

@@ -53,7 +53,7 @@ public class CatalogController {
     public PageDto<ServiceDto> searchServices(@Valid @ParameterObject ListQuery list,
             @RequestParam(required = false) @PositiveOrZero BigDecimal minPrice,
             @RequestParam(required = false) @PositiveOrZero BigDecimal maxPrice) {
-        return catalog.searchServices(list.text(), minPrice, maxPrice, list)
+        return catalog.searchServices(list.text(), true, minPrice, maxPrice, list)
                 .map(page -> page.stream().map(ServiceDto::from).toList());
     }
 

@@ -127,7 +127,7 @@ class ListApiTest extends ApiTest {
         mvc.perform(as(admin, get("/api/admin/bookings").param("sort", "password,asc")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        mvc.perform(as(admin, get("/api/admin/messages").param("size", "101")))
+        mvc.perform(as(admin, get("/api/admin/messages").param("size", "501")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         mvc.perform(as(admin, get("/api/admin/reviews").param("page", "-1")))
@@ -136,7 +136,7 @@ class ListApiTest extends ApiTest {
 
     @Test
     void messagesAreNumberedPerContactAndRememberWhenTheyWereRead() throws Exception {
-        for (String contact : new String[] { "vera@example.com", "VERA@example.com", "someone@example.com" }) {
+        for (String contact : new String[] { "vera@example.com", "VERA@example.com", "0888 123 456", "+359888123456" }) {
             mvc.perform(post("/api/messages").contentType(MediaType.APPLICATION_JSON)
                     .with(request -> {
                         request.setRemoteAddr(visitor);
@@ -150,6 +150,7 @@ class ListApiTest extends ApiTest {
                 .andExpect(jsonPath("$.items[0].senderMessageNumber").value(1))
                 .andExpect(jsonPath("$.items[1].senderMessageNumber").value(2)) // same email, other case
                 .andExpect(jsonPath("$.items[2].senderMessageNumber").value(1))
+                .andExpect(jsonPath("$.items[3].senderMessageNumber").value(2)) // same phone, other format
                 .andExpect(jsonPath("$.items[0].readAt").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(body, "$.items[0].id");

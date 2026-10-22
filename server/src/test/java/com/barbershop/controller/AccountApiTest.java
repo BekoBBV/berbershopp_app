@@ -142,6 +142,16 @@ class AccountApiTest extends ApiTest {
     }
 
     @Test
+    void failedSignUpsDoNotUseUpTheLimit() throws Exception {
+        customer("test-taken@example.com");
+        for (int i = 0; i < 6; i++) {
+            register("Alex", "12", "test-typo@example.com", "customer-password").andExpect(status().isBadRequest());
+            register("Alex", "0888 123 456", "test-taken@example.com", "customer-password").andExpect(status().isConflict());
+        }
+        customer("test-finally@example.com");
+    }
+
+    @Test
     void oneVisitorCanCreateFiveAccountsPerHour() throws Exception {
         for (int i = 1; i <= 5; i++) {
             customer("test-many" + i + "@example.com");

@@ -1,6 +1,7 @@
 package com.barbershop.controller;
 
 import java.time.Clock;
+import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +14,7 @@ import com.barbershop.dto.CreateMessageRequest;
 import com.barbershop.model.Message;
 import com.barbershop.repository.MessageRepository;
 import com.barbershop.service.SubmissionLimiter;
+import com.barbershop.util.PhoneNumbers;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,7 +46,20 @@ public class MessageController {
         message.setContact(request.contact().trim());
         message.setText(request.text().trim());
         message.setCreatedAt(clock.instant());
-        message.setSenderMessageNumber((int) messages.countByContactIgnoreCase(message.getContact()) + 1);
+        message.setSenderKey(senderKey(message.getContact()));
+        message.setSenderMessageNumber((int) messages.countBySenderKey(message.getSenderKey()) + 1);
         messages.save(message);
+    }
+
+    /** "0888 123 456", "0888123456" and "+359888123456" are the same sender; emails ignore case. */
+    static String senderKey(String contact) {
+        if (!contact.contains("@")) {
+            try {
+                return PhoneNumbers.normalize(contact);
+            } catch (IllegalArgumentException notAPhone) {
+                // Neither a phone nor an email: compare the text as it is
+            }
+        }
+        return contact.trim().toLowerCase(Locale.ROOT);
     }
 }
