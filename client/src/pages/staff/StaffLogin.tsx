@@ -3,7 +3,7 @@ import { Scissors } from "lucide-react"
 import { useLocation, useNavigate } from "react-router"
 import { SprayDisc } from "../../components/brand"
 import { AppLink, Button, Eyebrow, Heading, Input } from "../../components/ui"
-import { api } from "../../lib/api"
+import { api, saveSession } from "../../lib/api"
 import { errorText } from "../../lib/useLoad"
 import type { LoginResponse } from "../../lib/types"
 import { accents } from "../../features/staff/staffUtils"
@@ -29,6 +29,11 @@ export function StaffLogin() {
         method: "POST",
         body: JSON.stringify({ username, password }),
       })
+      if (result.user.role === "USER") {
+        setError("That's a customer account. Customers sign in on the main site.")
+        return
+      }
+      saveSession(result)
       navigate(result.user.role === "ADMIN" ? "/admin" : "/staff", {
         replace: true,
       })
@@ -86,7 +91,10 @@ export function StaffLogin() {
             Sign in <Scissors />
           </Button>
         </form>
-        <small>Staff only. Ask the shop owner for your login.</small>
+        <small>
+          Staff only. Ask the shop owner for your login. Customers:{" "}
+          <AppLink to="/account/sign-in">sign in here</AppLink>.
+        </small>
       </section>
     </main>
   )

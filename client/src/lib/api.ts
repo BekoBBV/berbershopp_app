@@ -1,3 +1,4 @@
+import { getCustomer, setCustomer } from "./customer"
 import type { ApiErrorBody, ErrorCode, LoginResponse } from "./types"
 
 /**
@@ -48,7 +49,8 @@ export const SESSION_EXPIRED_EVENT = "fade-street-session-expired"
 export const isSessionExpired = (session: LoginResponse) =>
   !session.expiresAt || new Date(session.expiresAt).getTime() <= Date.now()
 
-const saveSession = (session: LoginResponse) => {
+/** Saves a staff sign-in (customers use lib/customer.ts). */
+export const saveSession = (session: LoginResponse) => {
   try {
     localStorage.setItem(sessionKey, JSON.stringify(session))
   } catch {
@@ -85,8 +87,12 @@ export async function api<T>(
 
   if (!response.ok) {
     if (response.status === 401 && token) {
-      clearSession()
-      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+      // Sign out whoever this token belonged to (staff member or customer)
+      if (getSession()?.token === token) {
+        clearSession()
+        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+      }
+      if (getCustomer()?.token === token) setCustomer(null)
     }
     const problem = body as Partial<ApiErrorBody> | undefined
     throw new ApiError({
@@ -102,7 +108,6 @@ export async function api<T>(
     })
   }
 
-  if (path.startsWith("/auth/login") && body) saveSession(body as LoginResponse)
   return body as T
 }
 

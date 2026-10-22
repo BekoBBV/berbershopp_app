@@ -170,7 +170,8 @@ public class DataSeeder implements ApplicationRunner {
 
     /**
      * For the demo: gives every barber without a login one, named after their first name
-     * (jax, melo, ...), all with app.demo.barber-password. Skipped when that is not set.
+     * (jax, melo, ...), all with app.demo.barber-password, plus a demo customer account
+     * (alex@example.com, same password). Skipped when that is not set.
      * Logins that already exist (e.g. reset by the admin) are left alone.
      */
     private void ensureDemoBarberLogins() {
@@ -190,7 +191,19 @@ public class DataSeeder implements ApplicationRunner {
             users.save(new User(username, passwordEncoder.encode(demoBarberPassword), Role.BARBER, barber.getId()));
             log.info("Created demo login '{}' for {}", username, barber.getName());
         }
+        // And one demo customer account, so "Sign in" / "My bookings" can be shown without signing up
+        if (users.findByUsername(DEMO_CUSTOMER_EMAIL).isEmpty()) {
+            User customer = new User(DEMO_CUSTOMER_EMAIL, passwordEncoder.encode(demoBarberPassword), Role.USER, null);
+            customer.setName("Alex Morgan");
+            customer.setEmail(DEMO_CUSTOMER_EMAIL);
+            customer.setPhone("0888 123 456");
+            customer.setCreatedAt(Instant.now());
+            users.save(customer);
+            log.info("Created demo customer account '{}'", DEMO_CUSTOMER_EMAIL);
+        }
     }
+
+    static final String DEMO_CUSTOMER_EMAIL = "alex@example.com";
 
     /** Shop opening hours: Monday closed, Tue–Fri 10–20, Saturday 9–19, Sunday 10–17. */
     private static final List<WorkingHours> SHOP_HOURS = List.of(

@@ -1,7 +1,7 @@
 # Fade Street — Barbershop Booking Website
 
 University project: a full-stack website for **Fade Street**, a (fictional) barbershop in Kapana, Plovdiv.
-Customers book online **without an account**; barbers and the owner manage everything in a staff area.
+Customers book online as a guest or with their own account; barbers and the owner manage everything in a staff area.
 
 | Home | Booking: pick a time |
 |---|---|
@@ -26,6 +26,7 @@ Customers book online **without an account**; barbers and the owner manage every
 - With an email: a reminder 24 hours before the appointment, with the code and the cancel link
 - Find, view and cancel a booking with **booking code + phone number** (until 2 hours before)
 - Leave a review (shown after approval) and send a message through the contact form
+- **Optional account** (*Sign in* in the menu): sign up with name, phone, email and password, then the booking form fills itself in and every booking made while signed in shows up in **My bookings** (upcoming and past), where it can be cancelled. Guests keep booking with code + phone
 
 **Staff** (sign in at `/staff/login`)
 - **Barbers** see their own bookings with the customer's contact details, mark them *Done* / *No-show* once they have started (finished ones show *Awaiting status*), cancel at any time (the customer gets an email), and set their weekly hours and one-off days off
@@ -115,7 +116,8 @@ app.admin.password=choose-a-strong-password
 # Secret that signs staff login tokens: any random text of 32+ characters
 app.jwt.secret=change-me-to-a-long-random-string-of-32-plus-characters
 
-# Optional demo logins for all six barbers (jax, melo, sol, nia, cruz, rook) with this password
+# Optional demo logins for all six barbers (jax, melo, sol, nia, cruz, rook) and a demo customer
+# (alex@example.com) with this password
 #app.demo.barber-password=choose-a-demo-password
 
 # Optional: booking emails via a free Mailtrap "Email Testing" inbox (emails are skipped without this)
@@ -155,6 +157,8 @@ Go to **/staff/login** (or the *Staff* link in the menu):
 
 The admin can also create or reset a barber's login under *Barbers*.
 
+Customers sign in at **/account/sign-in** (*Sign in* in the menu) with their email, or create an account at /account/register. With demo logins turned on there is also a demo customer, `alex@example.com`, with the same demo password.
+
 ### Or run it as one app
 
 Build the site once, and Spring Boot serves it together with the API on one address:
@@ -192,7 +196,7 @@ cd server
 
 Stop a running `spring-boot:run` first: the test build replaces the class files, and the dev server's automatic restart can catch them half-built (it then answers every request with 401 until restarted).
 
-The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 The frontend has unit tests for the form checks and date helpers:
 

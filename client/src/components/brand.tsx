@@ -1,5 +1,6 @@
 import { Menu, Scissors, X } from "lucide-react"
 import { useState, type ReactNode } from "react"
+import { useCustomer } from "../lib/customer"
 import { AppLink, Button } from "./ui"
 
 export function SprayDisc({
@@ -52,6 +53,7 @@ export function MiniDisc({
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false)
+  const customer = useCustomer()
   return (
     <header className="site-header">
       <AppLink to="/" className="brand" aria-label="Fade Street home">
@@ -71,6 +73,19 @@ export function SiteHeader() {
         <AppLink to="/cancel" onClick={() => setOpen(false)}>
           Manage booking
         </AppLink>
+        {customer ? (
+          <AppLink
+            to="/account"
+            className="nav-account"
+            onClick={() => setOpen(false)}
+          >
+            My account
+          </AppLink>
+        ) : (
+          <AppLink to="/account/sign-in" onClick={() => setOpen(false)}>
+            Sign in
+          </AppLink>
+        )}
         <AppLink to="/staff/login" onClick={() => setOpen(false)}>
           Staff
         </AppLink>
@@ -91,6 +106,23 @@ export function SiteHeader() {
         {open ? <X /> : <Menu />}
       </Button>
     </header>
+  )
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="footer">
+      <div className="wrap">
+        <span className="brand">
+          FADE <b>STREET</b>
+        </span>
+        <p>Original cuts. Plovdiv energy.</p>
+        <div className="footer-links">
+          <AppLink to="/cancel">Manage booking</AppLink>
+          <AppLink to="/staff/login">Staff login</AppLink>
+        </div>
+      </div>
+    </footer>
   )
 }
 

@@ -24,11 +24,11 @@ Every error is a JSON problem detail with a stable `code` the frontend can react
 | `SLOT_UNAVAILABLE` | 409 | The time is taken or outside the barber's hours |
 | `BOOKING_NOT_ACTIVE` | 409 | The booking is no longer booked (cancelled, done, …) |
 | `CANCELLATION_CLOSED` | 409 | Less than 2 hours before the appointment |
-| `CONFLICT` | 409 | Clashes with current data, e.g. deactivating a barber with upcoming bookings, a username that is taken, or a booking someone else just changed |
+| `CONFLICT` | 409 | Clashes with current data, e.g. deactivating a barber with upcoming bookings, a username or email that is taken, or a booking someone else just changed |
 | `TOO_MANY_ATTEMPTS` | 429 | 5 wrong code/phone lookups from one visitor in 15 minutes; 10 failed sign-ins from one visitor in 15 minutes; or 5 wrong passwords for one username in 5 minutes |
-| `TOO_MANY_SUBMISSIONS` | 429 | More than 3 reviews or 5 messages per visitor per hour |
-| `INVALID_LOGIN` | 401 | Wrong username or password |
-| `UNAUTHORIZED` | 401 | Missing, expired or invalid staff token |
+| `TOO_MANY_SUBMISSIONS` | 429 | More than 3 reviews, 5 messages or 5 new accounts per visitor per hour |
+| `INVALID_LOGIN` | 401 | Wrong username / email or password |
+| `UNAUTHORIZED` | 401 | Missing, expired or invalid token |
 | `FORBIDDEN` | 403 | Signed in, but not allowed (e.g. a barber on an admin page, or a deactivated barber) |
 
 The same list lives in `server/.../error/ErrorCode.java` and `client/src/lib/types.ts`. A test fails if they differ.
@@ -42,7 +42,7 @@ The same list lives in `server/.../error/ErrorCode.java` and `client/src/lib/typ
 | `GET /barbers` | | `Barber[]` (active ones) |
 | `GET /barbers/{id}` | | `Barber` |
 | `GET /availability` | `?serviceId&barberId` (leave `barberId` out for first available) `&from&days` (1–31, default 7) | `{ serviceId, barberId \| null, days: [{ date, slots: [{ time, startsAt, freeBarbers }] }] }` |
-| `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given) |
+| `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given). Signed in as a customer (token)? It also goes to My bookings |
 | `POST /bookings/lookup` | `{ code, phone }` | `Booking` |
 | `POST /bookings/cancel` | `{ code, phone }` | `Booking` |
 | `GET /reviews` | | `{ averageRating, count, reviews: Review[] }` (approved only) |
@@ -70,14 +70,23 @@ type Booking = {
 }
 ```
 
-## Staff login
+## Sign in (staff and customers)
 
 | Method & path | Body | Response |
 |---|---|---|
-| `POST /auth/login` | `{ username, password }` | `{ token, expiresAt, user: { username, role: "ADMIN" \| "BARBER", barberId \| null } }` |
-| `GET /auth/me` | | `{ username, role, barberId }` |
+| `POST /auth/login` | `{ username, password }` (customers: their email as `username`) | `{ token, expiresAt, user: { username, role: "ADMIN" \| "BARBER" \| "USER", barberId \| null, name \| null } }` |
+| `POST /auth/register` | `{ name, phone, email, password (8+) }` | `201`, same as sign in (the new customer is signed in). `409 CONFLICT` if the email already has an account |
+| `GET /auth/me` | | `{ username, role, barberId, name }` |
 
-Send the token as `Authorization: Bearer <token>` on every `/staff/**` and `/admin/**` call. It is valid for 12 hours. Usernames are not case-sensitive. A token stops working as soon as its login is deleted or blocked, or its password is reset. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
+Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/**` and `/account/**` call. It is valid for 12 hours. Usernames and emails are not case-sensitive. One visitor can create 5 accounts per hour (`429 TOO_MANY_SUBMISSIONS`). A token stops working as soon as its login is deleted or blocked, or its password is reset. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
+
+## Customer account (`/account/**`, role USER)
+
+| Method & path | Body | Response |
+|---|---|---|
+| `GET /account` | | `{ name, email, phone, createdAt }` |
+| `GET /account/bookings` | | `Booking[]`: every booking made while signed in, latest appointment first |
+| `POST /account/bookings/{code}/cancel` | | `Booking` (same 2-hour rule as `/bookings/cancel`; `404 BOOKING_NOT_FOUND` for someone else's booking) |
 
 ## Barber (`/staff/**`, the signed-in barber only)
 

@@ -51,6 +51,9 @@ public class Booking {
     /** "Anything your barber should know?" (optional, max 300 characters). */
     private String notes;
     private boolean anonymized;
+    /** The customer account that made this booking; null for guest bookings. */
+    @Indexed(sparse = true)
+    private String userId;
 
     private Instant createdAt;
     private Instant cancelledAt;
@@ -101,6 +104,9 @@ public class Booking {
 
     public boolean isAnonymized() { return anonymized; }
     public void setAnonymized(boolean anonymized) { this.anonymized = anonymized; }
+
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

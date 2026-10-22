@@ -15,6 +15,7 @@ import {
   TimeStep,
 } from "../pages/Booking"
 import { CancellationLookup } from "../pages/Manage"
+import { AccountRegister, AccountSignIn, MyBookings } from "../pages/Account"
 import { NotFound } from "../pages/NotFound"
 
 export const router = createBrowserRouter([
@@ -25,6 +26,9 @@ export const router = createBrowserRouter([
   { path: "/book/details", Component: DetailsStep },
   { path: "/booking/confirmed", Component: Confirmation },
   { path: "/cancel", Component: CancellationLookup },
+  { path: "/account", Component: MyBookings },
+  { path: "/account/sign-in", Component: AccountSignIn },
+  { path: "/account/register", Component: AccountRegister },
   { path: "/staff/login", Component: StaffLogin },
   {
     path: "/staff",

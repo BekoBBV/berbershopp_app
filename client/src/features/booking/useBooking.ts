@@ -23,7 +23,10 @@ export type BookingDraft = {
 
 export type BookingContextValue = {
   draft: BookingDraft
-  update: (patch: Partial<BookingDraft>) => void
+  /** A patch, or a function of the current draft (for changes based on the latest values) */
+  update: (
+    patch: Partial<BookingDraft> | ((current: BookingDraft) => Partial<BookingDraft>),
+  ) => void
   reset: () => void
 }
 

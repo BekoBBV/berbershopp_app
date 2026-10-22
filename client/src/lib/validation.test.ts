@@ -3,7 +3,9 @@ import {
   checkBooking,
   checkLookup,
   checkMessage,
+  checkRegister,
   checkReview,
+  checkSignIn,
   isBookingCode,
   isEmail,
   isPhone,
@@ -79,5 +81,45 @@ describe("form checks", () => {
       code: "Booking codes look like FS-7K3QXM.",
       phone: "Enter the phone number you booked with.",
     })
+  })
+})
+
+describe("customer account forms (same limits as the server)", () => {
+  it("accepts a complete sign-up", () => {
+    expect(
+      checkRegister({
+        name: "Alex Morgan",
+        phone: "0888 123 456",
+        email: "alex@example.com",
+        password: "12345678",
+      }),
+    ).toEqual({})
+  })
+
+  it("explains every problem in a sign-up", () => {
+    expect(
+      checkRegister({ name: " ", phone: "12", email: "alex@", password: "short" }),
+    ).toEqual({
+      name: "Please enter your name.",
+      phone: "Enter a phone number, e.g. 0888 123 456.",
+      email: "That email doesn't look right.",
+      password: "Use at least 8 characters.",
+    })
+    expect(
+      checkRegister({
+        name: "x".repeat(61),
+        phone: "0888 123 456",
+        email: "alex@example.com",
+        password: "12345678",
+      }),
+    ).toEqual({ name: "Keep it under 60 characters." })
+  })
+
+  it("needs an email and a password to sign in", () => {
+    expect(checkSignIn({ email: "", password: "" })).toEqual({
+      email: "Enter the email you signed up with.",
+      password: "Enter your password.",
+    })
+    expect(checkSignIn({ email: "alex@example.com", password: "x" })).toEqual({})
   })
 })

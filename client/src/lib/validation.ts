@@ -129,3 +129,34 @@ export function useFieldChecks(errors: FieldErrors, serverErrors: FieldErrors = 
     },
   }
 }
+
+export const checkSignIn = (c: { email: string; password: string }) =>
+  only({
+    email:
+      (!c.email.trim() && "Enter the email you signed up with.") ||
+      (!isEmail(c.email) && "That email doesn't look right."),
+    password: !c.password && "Enter your password.",
+  })
+
+/** Same limits as the server's RegisterRequest. */
+export const checkRegister = (c: {
+  name: string
+  phone: string
+  email: string
+  password: string
+}) =>
+  only({
+    name:
+      (!c.name.trim() && "Please enter your name.") ||
+      (c.name.length > 60 && tooLong(60)),
+    phone:
+      (!c.phone.trim() && "Please enter your phone number.") ||
+      (!isPhone(c.phone) && PHONE_HINT),
+    email:
+      (!c.email.trim() && "Please enter your email.") ||
+      (!isEmail(c.email) && "That email doesn't look right.") ||
+      (c.email.length > 120 && tooLong(120)),
+    password:
+      (c.password.length < 8 && "Use at least 8 characters.") ||
+      (c.password.length > 200 && tooLong(200)),
+  })

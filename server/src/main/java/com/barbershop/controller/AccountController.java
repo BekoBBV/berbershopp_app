@@ -1,0 +1,72 @@
+package com.barbershop.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.barbershop.dto.AccountDto;
+import com.barbershop.dto.BookingDto;
+import com.barbershop.error.ApiException;
+import com.barbershop.error.ErrorCode;
+import com.barbershop.model.Role;
+import com.barbershop.model.User;
+import com.barbershop.repository.UserRepository;
+import com.barbershop.service.BookingService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+/** "My account" for signed-in customers (role USER): their details and their own bookings. */
+@RestController
+@RequestMapping("/api/account")
+@Tag(name = "Customer account")
+public class AccountController {
+
+    private final UserRepository users;
+    private final BookingService bookingService;
+
+    public AccountController(UserRepository users, BookingService bookingService) {
+        this.users = users;
+        this.bookingService = bookingService;
+    }
+
+    @GetMapping
+    @Operation(summary = "My details", description = "Name, email and phone, e.g. to fill in the booking form.")
+    public AccountDto me(@AuthenticationPrincipal Jwt jwt) {
+        User user = users.findById(requireCustomerId(jwt))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Please sign in again."));
+        return new AccountDto(user.getName(), user.getEmail(), user.getPhone(), user.getCreatedAt());
+    }
+
+    @GetMapping("/bookings")
+    @Operation(summary = "My bookings", description = "Every booking made while signed in, latest appointment first.")
+    public List<BookingDto> bookings(@AuthenticationPrincipal Jwt jwt) {
+        return bookingService.forAccount(requireCustomerId(jwt));
+    }
+
+    @PostMapping("/bookings/{code}/cancel")
+    @Operation(summary = "Cancel one of my bookings", description = "Allowed until 2 hours before the appointment.")
+    public BookingDto cancel(@PathVariable String code, @AuthenticationPrincipal Jwt jwt) {
+        return bookingService.cancelForAccount(code, requireCustomerId(jwt));
+    }
+
+    /** The customer account id in a token, or null when the caller is a guest or staff. */
+    static String customerId(Jwt jwt) {
+        return jwt != null && Role.USER.name().equals(jwt.getClaimAsString("role")) ? jwt.getClaimAsString("uid") : null;
+    }
+
+    private static String requireCustomerId(Jwt jwt) {
+        String id = customerId(jwt);
+        if (id == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Please sign in again.");
+        }
+        return id;
+    }
+}

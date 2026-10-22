@@ -30,10 +30,12 @@ import {
 } from "../components/ui"
 import { useBooking } from "../features/booking/useBooking"
 import { ApiError, api } from "../lib/api"
+import { useCustomer } from "../lib/customer"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
 import { useLoad } from "../lib/useLoad"
 import { checkBooking, useFieldChecks } from "../lib/validation"
 import type {
+  Account,
   Availability,
   Barber,
   Booking,
@@ -456,6 +458,31 @@ export function DetailsStep() {
   // Blocks a double click from sending the booking twice before the button re-renders as disabled
   const submitting = useRef(false)
   const [agreed, setAgreed] = useState(false)
+  const customer = useCustomer()
+  // Signed in: fill in the empty fields from the account (once per visit to this step)
+  const customerToken = customer?.token
+  useEffect(() => {
+    if (!customerToken) return
+    let current = true
+    api<Account>("/account", { token: customerToken })
+      .then((account) => {
+        if (!current) return
+        update((d) => ({
+          customer: {
+            ...d.customer,
+            name: d.customer.name || account.name,
+            phone: d.customer.phone || account.phone,
+            email: d.customer.email || account.email,
+          },
+        }))
+      })
+      .catch(() => {
+        // Not filled in: the customer types their details as a guest would
+      })
+    return () => {
+      current = false
+    }
+  }, [customerToken, update])
   const checks = useFieldChecks(
     {
       ...checkBooking(draft.customer),
@@ -479,6 +506,7 @@ export function DetailsStep() {
     try {
       const result = await api<Booking>("/bookings", {
         method: "POST",
+        token: customer?.token, // signed in: the booking also goes to My bookings
         body: JSON.stringify({
           serviceId: draft.serviceId,
           barberId: draft.barberId === "any" ? null : draft.barberId,
@@ -516,8 +544,21 @@ export function DetailsStep() {
       <Eyebrow>Final step</Eyebrow>
       <Heading level={1}>Put your name on it.</Heading>
       <p className="page-intro">
-        Add your email (optional) and we’ll send your confirmation and booking
-        code there too.
+        {customer ? (
+          <>
+            Signed in as {customer.user.name || customer.user.username}: this
+            booking goes to <AppLink to="/account">My bookings</AppLink>.
+          </>
+        ) : (
+          <>
+            Add your email (optional) and we’ll send your confirmation and
+            booking code there too. Have an account?{" "}
+            <AppLink to="/account/sign-in" state={{ back: "/book/details" }}>
+              Sign in
+            </AppLink>{" "}
+            to fill this in.
+          </>
+        )}
       </p>
       <form
         className="details-form"
@@ -617,6 +658,7 @@ export function DetailsStep() {
   )
 }
 export function Confirmation() {
+  const customer = useCustomer()
   usePageTitle("Booking confirmed")
   const location = useLocation()
   const { reset } = useBooking()
@@ -695,15 +737,22 @@ export function Confirmation() {
             <Copy /> {copied ? "Copied" : "Copy code"}
           </Button>
           <p>
-            Save this code. You’ll need it together with your phone number to
-            view or cancel your booking. Online cancellation is free until 2
-            hours before.
+            {customer
+              ? "It’s also in My bookings, where you can cancel it. "
+              : "Save this code. You’ll need it together with your phone number to view or cancel your booking. "}
+            Online cancellation is free until 2 hours before.
           </p>
         </div>
         <div className="confirmation-actions">
-          <AppLink to="/cancel" state={{ code: current.code }} variant="secondary">
-            Manage booking
-          </AppLink>
+          {customer ? (
+            <AppLink to="/account" variant="secondary">
+              My bookings
+            </AppLink>
+          ) : (
+            <AppLink to="/cancel" state={{ code: current.code }} variant="secondary">
+              Manage booking
+            </AppLink>
+          )}
           <AppLink to="/" variant="primary">
             Back to Fade Street
           </AppLink>

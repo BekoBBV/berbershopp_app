@@ -11,6 +11,7 @@ import {
 import {
   GraffitiBackdrop,
   MiniDisc,
+  SiteFooter,
   SiteHeader,
   SprayDisc,
 } from "../components/brand"
@@ -581,18 +582,7 @@ export default function Home() {
           </section>
         </>
       ) : null}
-      <footer className="footer">
-        <div className="wrap">
-          <span className="brand">
-            FADE <b>STREET</b>
-          </span>
-          <p>Original cuts. Plovdiv energy.</p>
-          <div className="footer-links">
-            <AppLink to="/cancel">Manage booking</AppLink>
-            <AppLink to="/staff/login">Staff login</AppLink>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   )
 }

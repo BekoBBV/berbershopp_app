@@ -6,7 +6,11 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-/** A staff login. Customers never have accounts. */
+/**
+ * A login: the owner (ADMIN), a barber (BARBER) or a customer with an account (USER).
+ * Staff sign in with a short username; customers use their email address as the username.
+ * Customers can still book without an account (code + phone).
+ */
 @Document("users")
 public class User {
 
@@ -22,6 +26,15 @@ public class User {
     private boolean active = true;
     /** Tokens issued before this moment are no longer accepted (set when the password changes). */
     private Instant passwordChangedAt;
+
+    // Customer accounts only (null for staff)
+    private String name;
+    private String email;
+    /** As the customer typed it, e.g. "0888 123 456"; bookings store it normalised. */
+    private String phone;
+
+    private Instant createdAt;
+    private Instant lastLoginAt;
 
     public User() {
     }
@@ -53,4 +66,19 @@ public class User {
 
     public Instant getPasswordChangedAt() { return passwordChangedAt; }
     public void setPasswordChangedAt(Instant passwordChangedAt) { this.passwordChangedAt = passwordChangedAt; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public Instant getLastLoginAt() { return lastLoginAt; }
+    public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
 }

@@ -6,7 +6,9 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +34,10 @@ import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.BookingRepository;
 import com.barbershop.util.PhoneNumbers;
 
-/** Creating, looking up and cancelling bookings for customers (no login, code + phone). */
+/**
+ * Creating, looking up and cancelling bookings for customers: guests use code + phone,
+ * customers with an account also see and cancel their own bookings from "My bookings".
+ */
 @Service
 public class BookingService {
 
@@ -65,6 +70,11 @@ public class BookingService {
     }
 
     public BookingDto create(CreateBookingRequest request) {
+        return create(request, null);
+    }
+
+    /** @param userId the signed-in customer account making the booking, or null for a guest */
+    public BookingDto create(CreateBookingRequest request, String userId) {
         ServiceItem service = catalog.activeService(request.serviceId());
 
         Instant start = availability.toInstant(request.date(), request.time());
@@ -107,6 +117,7 @@ public class BookingService {
                 booking.setPhone(phone);
                 booking.setEmail(blankToNull(request.email()));
                 booking.setNotes(blankToNull(request.notes()));
+                booking.setUserId(userId);
                 booking.setCreatedAt(clock.instant());
                 if (trySave(booking)) {
                     log.info("Booked {} with {} at {}", booking.getCode(), barber.getName(), start);
@@ -132,7 +143,27 @@ public class BookingService {
     }
 
     public BookingDto cancel(String code, String phone, String clientKey) {
-        Booking booking = findForCustomer(code, phone, clientKey);
+        return cancel(findForCustomer(code, phone, clientKey));
+    }
+
+    /** The bookings made from this customer account, latest appointment first. */
+    public List<BookingDto> forAccount(String userId) {
+        List<Booking> own = bookings.findByUserIdOrderByStartsAtDesc(userId);
+        Map<String, Barber> barberById = barbers.findAllById(own.stream().map(Booking::getBarberId).distinct().toList())
+                .stream().collect(Collectors.toMap(Barber::getId, b -> b));
+        return own.stream().map(b -> toDto(b, barberById.get(b.getBarberId()))).toList();
+    }
+
+    /** Cancels one of the customer's own bookings (same rules as with code + phone). */
+    public BookingDto cancelForAccount(String code, String userId) {
+        Booking booking = bookings.findByCode(BookingCodeGenerator.normalize(code))
+                .filter(b -> userId != null && userId.equals(b.getUserId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.BOOKING_NOT_FOUND,
+                        "This booking isn't in your account"));
+        return cancel(booking);
+    }
+
+    private BookingDto cancel(Booking booking) {
         if (booking.getStatus() != BookingStatus.BOOKED) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.BOOKING_NOT_ACTIVE, "This booking is already " + booking.getStatus().name().toLowerCase().replace('_', '-'));
         }

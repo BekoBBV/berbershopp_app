@@ -26,7 +26,8 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Who may call what:
  * - public site API (services, availability, bookings, reviews, …): anyone
- * - /api/auth/login: anyone; /api/auth/me: any signed-in staff member
+ * - /api/auth/login, /api/auth/register: anyone; /api/auth/me: anyone signed in
+ * - /api/account/**: customers with an account (role USER)
  * - /api/staff/**: barbers and the admin (Bearer token)
  * - /api/admin/**: the admin only
  */
@@ -40,10 +41,11 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                         .requestMatchers("/api/auth/**").authenticated()
                         .requestMatchers("/api/staff/**").hasAnyRole("BARBER", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/account/**").hasRole("USER")
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(rs -> rs
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))
@@ -55,7 +57,7 @@ public class SecurityConfig {
                 .build();
     }
 
-    /** The token's "role" claim (ADMIN / BARBER) becomes ROLE_ADMIN / ROLE_BARBER. */
+    /** The token's "role" claim (ADMIN / BARBER / USER) becomes ROLE_ADMIN / ROLE_BARBER / ROLE_USER. */
     private static JwtAuthenticationConverter roleConverter() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("role");

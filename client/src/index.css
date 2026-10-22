@@ -413,3 +413,26 @@ h1[tabindex="-1"]:focus { outline: none; }
 /* Visit section: phone and email are links */
 .visit-grid p a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .visit-grid p a:hover { color: var(--acid); text-decoration-color: currentColor; }
+
+/* Customer account: My bookings (same rows as the staff lists) */
+.account-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--ink); }
+.account-page > .dashboard-content { flex: 1; }
+.account-page .dashboard-heading { margin-bottom: 0; }
+.account-page .dashboard-heading p { margin: 10px 0 0; }
+.account-page .dashboard-content > h2 { margin: 44px 0 14px; font-size: 36px; }
+.account-page .dashboard-heading .row-actions .button { min-height: 48px; padding: 0 22px; font-size: 13px; }
+.account-bookings article { grid-template-columns: 190px 1fr auto auto; }
+.account-bookings time { color: var(--cyan); font: 700 22px/1.1 "Oswald"; }
+.account-bookings article.is-cancelled { opacity: .7; }
+.account-bookings .row-actions small { color: var(--muted); font-size: 11px; }
+.account-empty { padding: 26px; color: var(--muted); border: 1px dashed var(--line); }
+.account-note { margin-top: 28px; color: var(--muted); font-size: 13px; }
+.account-note a, .account-empty a, .login-panel > small a, .page-intro a, .form-error a { color: var(--acid); text-decoration: underline; text-underline-offset: 3px; }
+.site-nav .nav-account { color: var(--acid); }
+@media (max-width: 760px) {
+  .account-page .dashboard-heading { flex-direction: column; align-items: stretch; }
+  .account-page .dashboard-heading .row-actions > * { flex: 1; }
+  .account-bookings article { grid-template-columns: 1fr auto; }
+  .account-bookings article > div:first-of-type { grid-column: 1 / -1; }
+  .account-bookings .status { justify-self: start; }
+}

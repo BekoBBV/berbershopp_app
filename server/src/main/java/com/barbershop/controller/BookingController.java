@@ -1,6 +1,8 @@
 package com.barbershop.controller;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,9 +33,10 @@ public class BookingController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Book an appointment",
-            description = "Leave barberId empty for any barber. Returns the booking with its code (e.g. FS-7K3QXM).")
-    public BookingDto create(@Valid @RequestBody CreateBookingRequest request) {
-        return bookingService.create(request);
+            description = "Leave barberId empty for any barber. Returns the booking with its code (e.g. FS-7K3QXM). "
+                    + "Signed in as a customer (Bearer token)? The booking is also added to My bookings.")
+    public BookingDto create(@Valid @RequestBody CreateBookingRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return bookingService.create(request, AccountController.customerId(jwt));
     }
 
     // POST rather than GET so the phone number never ends up in URLs or server logs

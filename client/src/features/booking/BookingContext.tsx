@@ -43,8 +43,11 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   // Stable functions, so pages can list them as effect dependencies without re-running effects
   const update = useCallback(
-    (patch: Partial<BookingDraft>) =>
-      setDraft((current) => ({ ...current, ...patch })),
+    (patch: Partial<BookingDraft> | ((current: BookingDraft) => Partial<BookingDraft>)) =>
+      setDraft((current) => ({
+        ...current,
+        ...(typeof patch === "function" ? patch(current) : patch),
+      })),
     [],
   )
   const reset = useCallback(() => setDraft(emptyDraft), [])

@@ -117,9 +117,14 @@ export type ApiErrorBody = {
 }
 export type AuthUser = {
   username: string
-  role: "ADMIN" | "BARBER"
+  /** USER: a customer with an account */
+  role: "ADMIN" | "BARBER" | "USER"
   barberId: string | null
+  /** Customers only */
+  name: string | null
 }
+/** A customer's own account details */
+export type Account = { name: string; email: string; phone: string; createdAt: string }
 export type LoginResponse = { token: string; expiresAt: string; user: AuthUser }
 export type AdminStats = {
   from: string
