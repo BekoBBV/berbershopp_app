@@ -7,13 +7,19 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.dto.AccountDto;
 import com.barbershop.dto.BookingDto;
+import com.barbershop.dto.ChangePasswordRequest;
+import com.barbershop.dto.DeleteAccountRequest;
 import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.LoginResponse;
 import com.barbershop.dto.PageDto;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
@@ -21,6 +27,7 @@ import com.barbershop.model.BookingStatus;
 import com.barbershop.model.Role;
 import com.barbershop.model.User;
 import com.barbershop.repository.UserRepository;
+import com.barbershop.service.AuthService;
 import com.barbershop.service.BookingService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,10 +42,12 @@ public class AccountController {
 
     private final UserRepository users;
     private final BookingService bookingService;
+    private final AuthService auth;
 
-    public AccountController(UserRepository users, BookingService bookingService) {
+    public AccountController(UserRepository users, BookingService bookingService, AuthService auth) {
         this.users = users;
         this.bookingService = bookingService;
+        this.auth = auth;
     }
 
     @GetMapping
@@ -62,6 +71,21 @@ public class AccountController {
     @Operation(summary = "Cancel one of my bookings", description = "Allowed until 2 hours before the appointment.")
     public BookingDto cancel(@PathVariable String code, @AuthenticationPrincipal Jwt jwt) {
         return bookingService.cancelForAccount(code, requireCustomerId(jwt));
+    }
+
+    @PutMapping("/password")
+    @Operation(summary = "Change my password", description = "Needs the current password. Signs out other devices; "
+            + "the answer is a new sign-in for this one (same shape as sign in).")
+    public LoginResponse changePassword(@Valid @RequestBody ChangePasswordRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return auth.changePassword(requireCustomerId(jwt), request.currentPassword(), request.newPassword());
+    }
+
+    @PostMapping("/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete my account", description = "Needs the password. Name, email, phone and password are "
+            + "removed; bookings stay for the shop (an upcoming one still works with its code + phone).")
+    public void delete(@Valid @RequestBody DeleteAccountRequest request, @AuthenticationPrincipal Jwt jwt) {
+        auth.deleteAccount(requireCustomerId(jwt), request.password());
     }
 
     /** The customer account id in a token, or null when the caller is a guest or staff. */

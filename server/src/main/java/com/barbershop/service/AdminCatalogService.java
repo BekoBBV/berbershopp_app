@@ -38,7 +38,6 @@ import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.BookingRepository;
 import com.barbershop.repository.ServiceItemRepository;
 import com.barbershop.repository.UserRepository;
-import com.barbershop.util.Paging;
 
 /**
  * The admin's side of services and barbers. Usually services are hidden and barbers deactivated
@@ -130,17 +129,7 @@ public class AdminCatalogService {
 
     /** All barbers (inactive ones too) matching the search text, working day and active state. */
     public PageDto<AdminBarberDto> searchBarbers(String text, Boolean active, DayOfWeek day, ListQuery list) {
-        List<Criteria> filters = Paging.filters();
-        if (text != null) {
-            filters.add(Paging.contains(text, "name", "handle", "specialty", "bio"));
-        }
-        if (active != null) {
-            filters.add(Criteria.where("active").is(active));
-        }
-        if (day != null) {
-            filters.add(Criteria.where("weeklyHours.day").is(day));
-        }
-        return Paging.find(mongo, Barber.class, filters, list, CatalogService.BARBER_SORTS, "order,asc", this::toDtos);
+        return catalog.searchBarbers(text, active, day, list).map(this::toDtos);
     }
 
     /** One page of barbers with their login names and clashes, loaded with one query each. */

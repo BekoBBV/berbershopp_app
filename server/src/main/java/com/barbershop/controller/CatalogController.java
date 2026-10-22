@@ -76,7 +76,7 @@ public class CatalogController {
     public PageDto<BarberDto> searchBarbers(@Valid @ParameterObject ListQuery list,
             @RequestParam(required = false) DayOfWeek day) {
         LocalDate today = availability.today();
-        return catalog.searchBarbers(list.text(), day, list)
+        return catalog.searchBarbers(list.text(), true, day, list)
                 .map(page -> page.stream().map(b -> BarberDto.from(b, today)).toList());
     }
 

@@ -29,6 +29,7 @@ import com.barbershop.dto.LoginResponse;
 import com.barbershop.dto.RegisterRequest;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
+import com.barbershop.model.Booking;
 import com.barbershop.model.Role;
 import com.barbershop.model.User;
 import com.barbershop.repository.BarberRepository;
@@ -147,6 +148,39 @@ public class AuthService {
         signupsByVisitor.record(visitor);
         log.info("New customer account {}", email);
         return issueToken(user);
+    }
+
+    /** A customer changes their own password; other devices are signed out, this one gets a new token. */
+    public LoginResponse changePassword(String userId, String currentPassword, String newPassword) {
+        User user = customerWithPassword(userId, currentPassword);
+        Instant now = clock.instant();
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(user.getId())), new Update()
+                .set("passwordHash", passwordEncoder.encode(newPassword))
+                .set("passwordChangedAt", now), User.class);
+        log.info("Customer {} changed their password", user.getUsername());
+        return issueToken(user);
+    }
+
+    /**
+     * A customer deletes their own account (name, email, phone, password). Their bookings stay for the
+     * shop's records but leave the account; an upcoming one still works with its code + phone.
+     */
+    public void deleteAccount(String userId, String password) {
+        User user = customerWithPassword(userId, password);
+        mongo.updateMulti(Query.query(Criteria.where("userId").is(user.getId())), new Update().unset("userId"),
+                Booking.class);
+        users.delete(user);
+        log.info("Customer {} deleted their account", user.getUsername());
+    }
+
+    private User customerWithPassword(String userId, String password) {
+        User user = users.findById(userId).filter(u -> u.getRole() == Role.USER)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Please sign in again."));
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            // 400, not 401: a typo must not sign the customer out
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED, "Your current password is not right.");
+        }
+        return user;
     }
 
     private static ApiException emailTaken() {

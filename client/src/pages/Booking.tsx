@@ -515,17 +515,9 @@ export function DetailsStep() {
         email: draft.customer.email || null,
         notes: draft.customer.notes || null,
       })
-      // Signed in: the booking also goes to My bookings
-      const book = (token?: string) => api<Booking>("/bookings", { method: "POST", token, body })
-      let result: Booking
-      try {
-        result = await book(customer?.token)
-      } catch (reason) {
-        // The sign-in is no longer valid (e.g. password reset or account blocked; api() signs it out):
-        // booking needs no account, so book as a guest instead of losing the booking
-        if (!(customer && reason instanceof ApiError && reason.status === 401)) throw reason
-        result = await book()
-      }
+      // Signed in: the booking also goes to My bookings (a sign-in the server no longer accepts
+      // is ignored there, so the booking then simply goes through as a guest booking)
+      const result = await api<Booking>("/bookings", { method: "POST", token: customer?.token, body })
       try {
         // Lets the confirmation survive a page refresh; optional if storage is blocked
         sessionStorage.setItem(

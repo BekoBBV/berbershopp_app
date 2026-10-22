@@ -2,6 +2,7 @@ package com.barbershop.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -78,6 +79,43 @@ class AccountApiTest extends ApiTest {
                 .andExpect(jsonPath("$.items[1].code").value(early))
                 .andExpect(jsonPath("$.items[0].barberName").isString())
                 .andExpect(jsonPath("$.items[0].cancellable").value(true));
+    }
+
+    @Test
+    void anAccountHoldsAtMostTwoUpcomingBookingsWhateverThePhone() throws Exception {
+        String alex = customer("test-hoard@example.com");
+        code(book(alex, "10:00", "0888 000 001"));
+        code(book(alex, "11:00", "0888 000 002"));
+        book(alex, "12:00", "0888 000 003")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PHONE_LIMIT_REACHED"));
+    }
+
+    @Test
+    void customersChangeTheirPasswordAndDeleteTheirAccount() throws Exception {
+        String old = customer("test-self@example.com");
+        mvc.perform(put("/api/account/password").header("Authorization", old).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"wrong-password\",\"newPassword\":\"brand-new-password\"}"))
+                .andExpect(status().isBadRequest());
+        clock.advance(Duration.ofSeconds(2)); // tokens count whole seconds
+        String body = mvc.perform(put("/api/account/password").header("Authorization", old).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"customer-password\",\"newPassword\":\"brand-new-password\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String fresh = "Bearer " + JsonPath.read(body, "$.token");
+        mvc.perform(get("/api/account").header("Authorization", old)).andExpect(status().isUnauthorized());
+
+        // A stale sign-in doesn't stop a booking: it simply becomes a guest booking
+        code(book(old, "10:00", "0888 123 456"));
+        String own = code(book(fresh, "11:00", "0888 123 456"));
+        mvc.perform(get("/api/account/bookings").header("Authorization", fresh))
+                .andExpect(jsonPath("$.totalItems").value(1));
+
+        mvc.perform(post("/api/account/delete").header("Authorization", fresh).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"customer-password\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/account/delete").header("Authorization", fresh).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"brand-new-password\"}")).andExpect(status().isNoContent());
+        login("test-self@example.com", "brand-new-password").andExpect(status().isUnauthorized());
+        org.assertj.core.api.Assertions.assertThat(bookings.findByCode(own).orElseThrow().getUserId()).isNull();
     }
 
     @Test

@@ -27,6 +27,9 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
     @Query(value = "{ 'barberId': ?0, 'status': ?1, 'startsAt': { $gte: ?2, $lt: ?3 } }", count = true)
     long countStartingBetween(String barberId, BookingStatus status, Instant from, Instant to);
 
+    /** Upcoming bookings of one customer account, used for the per-account limit. */
+    long countByUserIdAndStatusAndStartsAtAfter(String userId, BookingStatus status, Instant after);
+
     /** Upcoming bookings of one customer, used for the per-phone limit. */
     long countByPhoneAndStatusAndStartsAtAfter(String phone, BookingStatus status, Instant after);
 

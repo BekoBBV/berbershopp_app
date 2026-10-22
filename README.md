@@ -26,7 +26,7 @@ Customers book online as a guest or with their own account; barbers and the owne
 - With an email: a reminder 24 hours before the appointment, with the code and the cancel link
 - Find, view and cancel a booking with **booking code + phone number** (until 2 hours before)
 - Leave a review (shown after approval) and send a message through the contact form
-- **Optional account** (*Sign in* in the menu): sign up with name, phone, email and password, then the booking form fills itself in and every booking made while signed in shows up in **My bookings** (upcoming and past), where it can be cancelled. Guests keep booking with code + phone
+- **Optional account** (*Sign in* in the menu): sign up with name, phone, email and password, then the booking form fills itself in and every booking made while signed in shows up in **My bookings** (upcoming and past), where it can be cancelled. Customers can change their password or delete their account there. Guests keep booking with code + phone
 
 **Staff** (sign in at `/staff/login`)
 - **Barbers** see their own bookings with the customer's contact details, mark them *Done* / *No-show* once they have started (finished ones show *Awaiting status*), cancel at any time (the customer gets an email), and set their weekly hours and one-off days off
@@ -50,7 +50,8 @@ Customers book online as a guest or with their own account; barbers and the owne
 - No double booking — guaranteed by a unique database index, even for simultaneous clicks
 - Max 2 upcoming bookings per phone number; 5 wrong code/phone attempts → 15-minute block
 - Spam protection: max 3 reviews and 5 contact messages per visitor per hour
-- Privacy: customer name, phone, email and notes are wiped 24 h after the appointment; contact messages are deleted after 90 days
+- Privacy: customer name, phone, email and notes are wiped from bookings 24 h after the appointment; contact messages are deleted after 90 days. Bookings made with an account stay in that customer's My bookings (their own history) until they delete the account (*Account settings* on My bookings), which removes their name, email, phone and password
+- Max 2 upcoming bookings per customer account as well, whatever phone numbers it uses
 
 ## Tech stack
 

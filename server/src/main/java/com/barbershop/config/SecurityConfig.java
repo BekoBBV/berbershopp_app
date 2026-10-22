@@ -11,8 +11,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -59,6 +63,28 @@ public class SecurityConfig {
                         .authenticationEntryPoint((req, res, e) -> problem(req, res, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Please sign in again."))
                         .accessDeniedHandler((req, res, e) -> problem(req, res, HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN, "You don't have access to this.")))
                 .build();
+    }
+
+    /**
+     * Reads the Bearer token. On the public booking endpoint a token that no longer works (expired,
+     * password changed, account blocked or deleted) is ignored, so the visitor simply books as a
+     * guest instead of getting 401; everywhere else it is checked as usual.
+     */
+    @Bean
+    BearerTokenResolver bearerTokenResolver(JwtDecoder jwtDecoder) {
+        DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
+        return request -> {
+            String token = standard.resolve(request);
+            if (token == null || !"POST".equals(request.getMethod()) || !"/api/bookings".equals(request.getRequestURI())) {
+                return token;
+            }
+            try {
+                jwtDecoder.decode(token);
+                return token;
+            } catch (JwtException notValidAnyMore) {
+                return null;
+            }
+        };
     }
 
     /** The token's "role" claim (ADMIN / BARBER / USER) becomes ROLE_ADMIN / ROLE_BARBER / ROLE_USER. */

@@ -280,6 +280,99 @@ export function AccountRegister() {
 }
 
 /** /account: the signed-in customer's bookings. */
+/** Change password and delete the account, each confirmed with the current password. */
+function AccountSettings({ token, onDeleted }: { token: string; onDeleted: () => void }) {
+  const [current, setCurrent] = useState("")
+  const [next, setNext] = useState("")
+  const [deletePassword, setDeletePassword] = useState("")
+  const [busy, setBusy] = useState("")
+  const [feedback, setFeedback] = useState({ error: "", notice: "" })
+  async function run(key: string, action: () => Promise<void>) {
+    setBusy(key)
+    setFeedback({ error: "", notice: "" })
+    try {
+      await action()
+    } catch (reason) {
+      setFeedback({ error: errorText(reason), notice: "" })
+    } finally {
+      setBusy("")
+    }
+  }
+  const changePassword = (event: FormEvent) => {
+    event.preventDefault()
+    run("password", async () => {
+      // The answer is a fresh sign-in: other devices are signed out, this one stays signed in
+      setCustomer(
+        await api<LoginResponse>("/account/password", {
+          method: "PUT",
+          token,
+          body: JSON.stringify({ currentPassword: current, newPassword: next }),
+        }),
+      )
+      setCurrent("")
+      setNext("")
+      setFeedback({ error: "", notice: "Password changed. Other devices have to sign in again." })
+    })
+  }
+  const deleteAccount = (event: FormEvent) => {
+    event.preventDefault()
+    if (!window.confirm("Delete your account for good? Your bookings stay with the shop; upcoming ones still work with their code and phone number.")) return
+    run("delete", async () => {
+      await api("/account/delete", { method: "POST", token, body: JSON.stringify({ password: deletePassword }) })
+      onDeleted()
+    })
+  }
+  return (
+    <details className="account-settings">
+      <summary>Account settings</summary>
+      <Feedback error={feedback.error} notice={feedback.notice} />
+      <div className="account-settings-forms">
+        <form className="details-form" onSubmit={changePassword}>
+          <Heading level={3}>Change password</Heading>
+          <Input
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            required
+            maxLength={limits["account.password"]}
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+          />
+          <Input
+            label={`New password (${limits["account.passwordMin"]}+ characters)`}
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={limits["account.passwordMin"]}
+            maxLength={limits["account.password"]}
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+          />
+          <Button type="submit" variant="secondary" loading={busy === "password"}>
+            Change password
+          </Button>
+        </form>
+        <form className="details-form" onSubmit={deleteAccount}>
+          <Heading level={3}>Delete my account</Heading>
+          <p>Removes your name, email, phone and password. Your bookings stay with the shop for its records.</p>
+          <Input
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            maxLength={limits["account.password"]}
+            value={deletePassword}
+            onChange={(e) => setDeletePassword(e.target.value)}
+          />
+          <Button type="submit" variant="danger" loading={busy === "delete"}>
+            Delete my account
+          </Button>
+        </form>
+      </div>
+    </details>
+  )
+}
+
 const whenTabs: [string, string][] = [
   ["UPCOMING", "Upcoming"],
   ["PAST", "Past & cancelled"],
@@ -303,6 +396,11 @@ export function MyBookings() {
   if (!customer && leaving) return null
   if (!customer) return <Navigate to="/account/sign-in" replace state={{ back: "/account" }} />
 
+  function signOut() {
+    setLeaving(true)
+    setCustomer(null)
+    navigate("/")
+  }
   const items = load.data?.items
   const isUpcoming = (b: Booking) => b.status === "BOOKED" && new Date(b.endsAt).getTime() > now
   const filtered = !!(list.q || list.filters.status)
@@ -339,14 +437,7 @@ export function MyBookings() {
             <AppLink to="/book/service" variant="primary">
               Book a chair <ArrowRight />
             </AppLink>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setLeaving(true)
-                setCustomer(null)
-                navigate("/")
-              }}
-            >
+            <Button variant="secondary" onClick={signOut}>
               Sign out <LogOut />
             </Button>
           </div>
@@ -440,6 +531,7 @@ export function MyBookings() {
           </div>
         )}
         <Pager data={load.data} list={list} noun="booking" />
+        <AccountSettings token={token!} onDeleted={signOut} />
         <p className="account-note">
           You can cancel up to 2 hours before your appointment. Later than that? Call us on{" "}
           <a href={`tel:${shop.phone.replace(/s/g, "")}`}>{shop.phone}</a>. Bookings you made as a

@@ -99,7 +99,9 @@ public class AdminUserService {
     /** Changes a login's role, blocks / unblocks it and (for customers) their contact details. */
     public AdminUserDto update(String id, AdminUserRequest request, String adminUsername) {
         User user = user(id);
-        User original = user(id);
+        Role oldRole = user.getRole();
+        boolean oldActive = user.isActive();
+        String oldBarberId = user.getBarberId();
         boolean roleChanged = request.role() != user.getRole();
         boolean blocking = Boolean.FALSE.equals(request.active()) && user.isActive();
         if (user.getUsername().equals(adminUsername) && (roleChanged || blocking)) {
@@ -126,10 +128,13 @@ public class AdminUserService {
         if (roleChanged) {
             user.setPasswordChangedAt(clock.instant()); // the old token still names the old role: sign in again
         }
-        boolean wasActiveAdmin = original.getRole() == Role.ADMIN && original.isActive();
+        boolean wasActiveAdmin = oldRole == Role.ADMIN && oldActive;
         User saved = save(user);
         if (wasActiveAdmin && (saved.getRole() != Role.ADMIN || !saved.isActive()) && activeAdmins() == 0) {
-            save(original); // another admin was removed at the same moment: undo
+            saved.setRole(oldRole); // another admin was removed at the same moment: undo
+            saved.setActive(oldActive);
+            saved.setBarberId(oldBarberId);
+            save(saved);
             throw conflict("The shop needs at least one active admin. Make someone else admin first.");
         }
         log.info("Admin set '{}' to {}{}", saved.getUsername(), saved.getRole(), saved.isActive() ? "" : " (blocked)");

@@ -102,6 +102,12 @@ public class BookingService {
                 throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PHONE_LIMIT_REACHED, "This phone number already has "
                         + rules.maxUpcomingPerPhone() + " upcoming bookings. Please cancel one first or call the shop.");
             }
+            // An account can't get around that by typing other phone numbers
+            if (userId != null && bookings.countByUserIdAndStatusAndStartsAtAfter(userId, BookingStatus.BOOKED,
+                    clock.instant()) >= rules.maxUpcomingPerAccount()) {
+                throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PHONE_LIMIT_REACHED, "Your account already has "
+                        + rules.maxUpcomingPerAccount() + " upcoming bookings. Please cancel one first or call the shop.");
+            }
 
             List<Barber> candidates = candidateBarbers(request.barberId(), start);
 

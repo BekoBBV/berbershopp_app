@@ -59,10 +59,15 @@ public class CatalogService {
         return Paging.find(mongo, ServiceItem.class, filters, list, SERVICE_SORTS, "order,asc", page -> page);
     }
 
-    /** Active barbers matching the search text (name, handle, specialty, bio) who work on {@code day}. */
-    public PageDto<Barber> searchBarbers(String text, DayOfWeek day, ListQuery list) {
+    /**
+     * Barbers matching the search text (name, handle, specialty, bio) who work on {@code day};
+     * {@code active} true for the crew on the site, false for deactivated ones, null for both (admin).
+     */
+    public PageDto<Barber> searchBarbers(String text, Boolean active, DayOfWeek day, ListQuery list) {
         List<Criteria> filters = Paging.filters();
-        filters.add(Criteria.where("active").is(true));
+        if (active != null) {
+            filters.add(Criteria.where("active").is(active));
+        }
         if (text != null) {
             filters.add(Paging.contains(text, "name", "handle", "specialty", "bio"));
         }

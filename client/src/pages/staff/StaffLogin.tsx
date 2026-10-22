@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router"
 import { SprayDisc } from "../../components/brand"
 import { AppLink, Button, Eyebrow, Heading, Input } from "../../components/ui"
 import { api, saveSession } from "../../lib/api"
+import { limits } from "../../lib/limits"
 import { errorText } from "../../lib/useLoad"
 import type { LoginResponse } from "../../lib/types"
 import { accents } from "../../features/staff/staffUtils"
@@ -75,6 +76,7 @@ export function StaffLogin() {
             label="Username"
             autoComplete="username"
             required
+            maxLength={limits["login.username"]}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
@@ -83,6 +85,7 @@ export function StaffLogin() {
             type="password"
             autoComplete="current-password"
             required
+            maxLength={limits["login.password"]}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

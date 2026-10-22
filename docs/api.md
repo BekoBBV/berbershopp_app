@@ -37,7 +37,7 @@ Every error is a JSON problem detail with a stable `code` the frontend can react
 | `SERVICE_NOT_FOUND` / `BARBER_NOT_FOUND` / `BOOKING_NOT_FOUND` / `NOT_FOUND` | 404 | Unknown, hidden or (for barbers) someone else's item |
 | `OUTSIDE_BOOKING_WINDOW` | 400 | Less than 1 hour or more than 30 days ahead |
 | `INVALID_PHONE` | 400 | The phone number can't be read |
-| `PHONE_LIMIT_REACHED` | 409 | The phone number already has 2 upcoming bookings |
+| `PHONE_LIMIT_REACHED` | 409 | The phone number (or the signed-in customer account) already has 2 upcoming bookings |
 | `SLOT_UNAVAILABLE` | 409 | The time is taken or outside the barber's hours |
 | `BOOKING_NOT_ACTIVE` | 409 | The booking is no longer booked (cancelled, done, …) |
 | `CANCELLATION_CLOSED` | 409 | Less than 2 hours before the appointment |
@@ -61,7 +61,7 @@ The same list lives in `server/.../error/ErrorCode.java` and `client/src/lib/typ
 | `GET /barbers/search` *(signed in)* | *page* + `day` (works that weekday, e.g. `SATURDAY`); `q` = name, handle, specialty, bio; sort `order`, `name` | `Page<Barber>` |
 | `GET /barbers/{id}` | | `Barber` |
 | `GET /availability` | `?serviceId&barberId` (leave `barberId` out for first available) `&from&days` (1–31, default 7) | `{ serviceId, barberId \| null, days: [{ date, slots: [{ time, startsAt, freeBarbers }] }] }` |
-| `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given). Signed in as a customer (token)? It also goes to My bookings |
+| `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given). Signed in as a customer (token)? It also goes to My bookings (a token that no longer works is ignored here: it becomes a guest booking) |
 | `POST /bookings/lookup` | `{ code, phone }` | `Booking` |
 | `POST /bookings/cancel` | `{ code, phone }` | `Booking` |
 | `GET /reviews` | | `{ averageRating, count, reviews: Review[] }` (approved only) |
@@ -107,6 +107,8 @@ Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/
 | `GET /account` | | `{ name, email, phone, createdAt }` |
 | `GET /account/bookings` | *page* + `when` (`UPCOMING` default, `PAST`, `ALL`), `status`; `q` = service, code; sort `date`, `service`, `price`, `status` | `Page<Booking>`: bookings made while signed in (upcoming soonest first, otherwise latest first) |
 | `POST /account/bookings/{code}/cancel` | | `Booking` (same 2-hour rule as `/bookings/cancel`; `404 BOOKING_NOT_FOUND` for someone else's booking) |
+| `PUT /account/password` | `{ currentPassword, newPassword (8+) }` | A new sign-in (same as sign in); other devices are signed out. `400` if the current password is wrong |
+| `POST /account/delete` | `{ password }` | `204`: account deleted; bookings stay for the shop without the account |
 
 ## Barber (`/staff/**`, the signed-in barber only)
 

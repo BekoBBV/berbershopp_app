@@ -460,3 +460,12 @@ h1[tabindex="-1"]:focus { outline: none; }
 .status.role-admin { border-color: rgba(217,255,67,.5); color: var(--acid); }.status.role-barber { color: var(--cyan); }
 @media (max-width: 900px) { .access-levels { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .access-levels { grid-template-columns: 1fr; } }
+
+/* My bookings: account settings (change password, delete account) */
+.account-settings { margin-top: 36px; border: 1px solid var(--line); background: #121413; }
+.account-settings > summary { padding: 18px 20px; cursor: pointer; font: 700 20px/1 "Oswald"; text-transform: uppercase; color: var(--paper); }
+.account-settings > .notice, .account-settings > .form-error { margin: 0 20px 12px; }
+.account-settings-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 20px 20px; }
+.account-settings-forms .details-form { margin: 0; }
+.account-settings-forms p { color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) { .account-settings-forms { grid-template-columns: 1fr; } }
