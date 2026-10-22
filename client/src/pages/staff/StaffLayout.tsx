@@ -85,6 +85,7 @@ function DashboardShell({
       ] as const)
     : ([
         ["/staff", "Today / upcoming", CalendarDays],
+        ["/staff/bookings", "All my bookings", Users],
         ["/staff/hours", "My hours", Clock3],
       ] as const)
   const { pathname } = useLocation()

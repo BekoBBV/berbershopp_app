@@ -6,6 +6,23 @@ The REST API the React app talks to (`client/src/lib/api.ts` is the only place t
 - Prices are numbers in EUR.
 - Date ranges (`from` / `to`) include both days.
 
+## Lists: paging, sorting, search
+
+Every list below marked *page* takes the same query parameters and answers with one page:
+
+| Parameter | Meaning |
+|---|---|
+| `page` | Page number, starting at 0 (default 0) |
+| `size` | Items per page, 1–100 (default 10) |
+| `sort` | `field,asc` or `field,desc`; the allowed fields are listed with each endpoint |
+| `q` | Search text (not case-sensitive, taken literally) |
+
+```ts
+type Page<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
+```
+
+An unknown sort field, a page below 0 or a size above 100 is `400 VALIDATION_FAILED`. Guests get the plain public lists; searching, sorting and paging them (`/services/search`, `/barbers/search`, `/reviews/search`) needs any signed-in token.
+
 ## Errors
 
 Every error is a JSON problem detail with a stable `code` the frontend can react to. Show `detail` to the user. `errors` (field → message) only comes with `VALIDATION_FAILED` on invalid request bodies.
@@ -38,14 +55,17 @@ The same list lives in `server/.../error/ErrorCode.java` and `client/src/lib/typ
 | Method & path | Body / query | Response |
 |---|---|---|
 | `GET /services` | | `Service[]` (active ones, in menu order) |
+| `GET /services/search` *(signed in)* | *page* + `minPrice`, `maxPrice`; `q` = name, description, label; sort `order`, `name`, `price` | `Page<Service>` |
 | `GET /services/{id}` | | `Service` |
 | `GET /barbers` | | `Barber[]` (active ones) |
+| `GET /barbers/search` *(signed in)* | *page* + `day` (works that weekday, e.g. `SATURDAY`); `q` = name, handle, specialty, bio; sort `order`, `name` | `Page<Barber>` |
 | `GET /barbers/{id}` | | `Barber` |
 | `GET /availability` | `?serviceId&barberId` (leave `barberId` out for first available) `&from&days` (1–31, default 7) | `{ serviceId, barberId \| null, days: [{ date, slots: [{ time, startsAt, freeBarbers }] }] }` |
 | `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given). Signed in as a customer (token)? It also goes to My bookings |
 | `POST /bookings/lookup` | `{ code, phone }` | `Booking` |
 | `POST /bookings/cancel` | `{ code, phone }` | `Booking` |
 | `GET /reviews` | | `{ averageRating, count, reviews: Review[] }` (approved only) |
+| `GET /reviews/search` *(signed in)* | *page* + `minRating` (1–5); `q` = name, text; sort `date`, `rating`, `name` | `Page<Review>` (approved only) |
 | `POST /reviews` | `{ name, rating (1–5), text }` | `201` (shown after the admin approves it) |
 | `POST /messages` | `{ name, contact, text }` | `201` |
 | `GET /health` | | `{ status, database }` |
@@ -85,14 +105,14 @@ Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/
 | Method & path | Body | Response |
 |---|---|---|
 | `GET /account` | | `{ name, email, phone, createdAt }` |
-| `GET /account/bookings` | | `Booking[]`: every booking made while signed in, latest appointment first |
+| `GET /account/bookings` | *page* + `when` (`UPCOMING` default, `PAST`, `ALL`), `status`; `q` = service, code; sort `date`, `service`, `price`, `status` | `Page<Booking>`: bookings made while signed in (upcoming soonest first, otherwise latest first) |
 | `POST /account/bookings/{code}/cancel` | | `Booking` (same 2-hour rule as `/bookings/cancel`; `404 BOOKING_NOT_FOUND` for someone else's booking) |
 
 ## Barber (`/staff/**`, the signed-in barber only)
 
 | Method & path | Body / query | Response |
 |---|---|---|
-| `GET /staff/bookings` | `?from&to&status` (default: last 7 days to 30 days ahead) | `StaffBooking[]`, earliest first |
+| `GET /staff/bookings` | *page* + `from`, `to`, `status` (default: last 7 days to 30 days ahead); `q` = customer, phone (as typed), email, code, service, notes; sort `date`, `service`, `customer`, `price`, `status` | `Page<StaffBooking>`, earliest first |
 | `PATCH /staff/bookings/{id}` | `{ status: "DONE" \| "NO_SHOW" \| "CANCELLED" }` | `StaffBooking` |
 | `GET /staff/schedule` | | `{ weeklyHours, exceptions, conflicts: StaffBooking[] }` (upcoming exceptions only) |
 | `PUT /staff/schedule` | `{ weeklyHours, exceptions }` | same as GET (sorted; past dates dropped). Start times must be on the full hour |
@@ -115,22 +135,22 @@ type StaffBooking = {
 
 | Method & path | Body / query | Response |
 |---|---|---|
-| `GET /admin/bookings` | `?barberId&from&to&status` | `StaffBooking[]` |
+| `GET /admin/bookings` | *page* + `barberId`, `from`, `to`, `status`; `q` and sort as for `/staff/bookings` | `Page<StaffBooking>` |
 | `PATCH /admin/bookings/{id}` | `{ status }` | `StaffBooking` |
 | `GET /admin/stats` | `?from&to` (default: this week, Monday to Sunday) | `Stats` |
-| `GET /admin/services` | | `AdminService[]` (including hidden ones) |
+| `GET /admin/services` | *page* + `active`, `minPrice`, `maxPrice`; `q` = name, description, label; sort `order`, `name`, `price` | `Page<AdminService>` (including hidden ones) |
 | `POST /admin/services` | `{ name, description, price, label, palette }` | `201 AdminService` |
 | `PUT /admin/services/{id}` | same, plus optional `active` | `AdminService` |
 | `DELETE /admin/services/{id}` | | `204`: hides it (bookings keep their copy) |
-| `GET /admin/barbers` | | `AdminBarber[]` (including inactive ones) |
+| `GET /admin/barbers` | *page* + `active`, `day`; `q` = name, handle, specialty, bio; sort `order`, `name` | `Page<AdminBarber>` (including inactive ones) |
 | `POST /admin/barbers` | `{ name, handle, specialty, bio, photoUrl, accent, weeklyHours, exceptions }` | `201 AdminBarber` |
 | `PUT /admin/barbers/{id}` | same, plus optional `active` | `AdminBarber` |
 | `DELETE /admin/barbers/{id}` | | `204`: deactivates them and blocks their login (`409 CONFLICT` while they have upcoming bookings) |
 | `POST /admin/barbers/{id}/login` | `{ username (3–30 of a-z 0-9 . _ -), password (8+) }` | `201 { username }`: creates or resets their one login |
-| `GET /admin/reviews` | `?status=pending\|approved` (all if left out) | `AdminReview[]`, newest first |
+| `GET /admin/reviews` | *page* + `status=pending\|approved` (all if left out), `minRating`; `q` = name, text; sort `date`, `rating`, `name` | `Page<AdminReview>`, newest first |
 | `PATCH /admin/reviews/{id}` | `{ approved }` | `AdminReview` |
 | `DELETE /admin/reviews/{id}` | | `204` |
-| `GET /admin/messages` | | `Message[]`, newest first (deleted automatically after 90 days) |
+| `GET /admin/messages` | *page* + `read` (true / false); `q` = name, contact, text; sort `date`, `name` | `Page<Message>`, newest first (deleted automatically after 90 days) |
 | `PATCH /admin/messages/{id}` | `{ read }` | `Message` |
 | `DELETE /admin/messages/{id}` | | `204` |
 

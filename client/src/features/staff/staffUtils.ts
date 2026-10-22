@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { ApiError, api, getSession } from "../../lib/api"
+import type { Page } from "../../lib/paging"
 import { errorText, useLoad } from "../../lib/useLoad"
 import type { Accent, BookingStatus, Day, StaffBooking } from "../../lib/types"
 
@@ -65,8 +66,8 @@ export const formatTime = (iso: string) =>
   }).format(new Date(iso))
 
 
-/** Loads `path` with the staff token; `reload()` fetches it again. */
-export function useStaffLoad<T>(path: string) {
+/** Loads `path` with the staff token (`null` waits); `reload()` fetches it again. */
+export function useStaffLoad<T>(path: string | null) {
   return useLoad<T>(path, token())
 }
 
@@ -145,8 +146,9 @@ export const changeBookingStatus = (
     status,
   })
 
+/** One page of bookings from `path` (a staff or admin list) plus the Done / No-show / Cancel action. */
 export function useBookings(path: string, admin: boolean) {
-  const load = useStaffLoad<StaffBooking[]>(path)
+  const load = useStaffLoad<Page<StaffBooking>>(path)
   const action = useAction()
   const update = (booking: StaffBooking, status: BookingStatus) => {
     if (!confirmStatusChange(booking, status)) return
@@ -154,5 +156,5 @@ export function useBookings(path: string, admin: boolean) {
       .run(booking.id + status, () => changeBookingStatus(booking, status, admin))
       .then((ok) => ok && load.reload())
   }
-  return { ...load, bookings: load.data || [], update, action }
+  return { ...load, bookings: load.data?.items || [], update, action }
 }

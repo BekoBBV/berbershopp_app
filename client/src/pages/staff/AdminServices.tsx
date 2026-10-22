@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react"
 import { Plus } from "lucide-react"
 import { Button, Eyebrow, Heading, Input, Select } from "../../components/ui"
+import { ListToolbar, Pager } from "../../components/ListControls"
 import { formatMoney } from "../../lib/data"
+import { useListQuery, type Page } from "../../lib/paging"
 import type { AdminService } from "../../lib/types"
 import {
   palettes,
@@ -25,7 +27,13 @@ const emptyService: ServiceDraft = {
 }
 
 export function AdminServices() {
-  const { data: items, error, reload } = useStaffLoad<AdminService[]>("/admin/services")
+  const list = useListQuery({
+    sort: "order,asc",
+    filters: { active: "", minPrice: "", maxPrice: "" },
+  })
+  const load = useStaffLoad<Page<AdminService>>(`/admin/services?${list.query}`)
+  const { error, reload } = load
+  const items = load.data?.items
   const [draft, setDraft] = useState(emptyService)
   const [editing, setEditing] = useState("")
   const action = useAction()
@@ -134,8 +142,46 @@ export function AdminServices() {
           ) : null}
         </div>
       </form>
+      <Heading level={2}>All services</Heading>
+      <ListToolbar
+        list={list}
+        searchLabel="Search services"
+        placeholder="Name, description, label…"
+        sorts={[
+          ["order,asc", "Menu order"],
+          ["name,asc", "Name A–Z"],
+          ["price,asc", "Price: low to high"],
+          ["price,desc", "Price: high to low"],
+        ]}
+      >
+        <Select
+          label="Shown"
+          value={list.filters.active}
+          onChange={(e) => list.setFilter("active", e.target.value)}
+        >
+          <option value="">All</option>
+          <option value="true">Bookable</option>
+          <option value="false">Hidden</option>
+        </Select>
+        <Input
+          label="Min price"
+          type="number"
+          min={0}
+          value={list.filters.minPrice}
+          onChange={(e) => list.setFilter("minPrice", e.target.value)}
+        />
+        <Input
+          label="Max price"
+          type="number"
+          min={0}
+          value={list.filters.maxPrice}
+          onChange={(e) => list.setFilter("maxPrice", e.target.value)}
+        />
+      </ListToolbar>
       {!items ? (
         <Loading error={error} />
+      ) : !items.length ? (
+        <p className="account-empty">No services match this search.</p>
       ) : (
         <div className="booking-table">
           {items.map((item) => (
@@ -181,6 +227,7 @@ export function AdminServices() {
           ))}
         </div>
       )}
+      <Pager data={load.data} list={list} noun="service" />
     </div>
   )
 }

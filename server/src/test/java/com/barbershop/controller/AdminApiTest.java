@@ -91,10 +91,10 @@ class AdminApiTest extends ApiTest {
 
         call(get("/api/admin/bookings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
+                .andExpect(jsonPath("$.items.length()").value(2));
         call(get("/api/admin/bookings").param("barberId", barber("Sol").getId()))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].barberName").value("Sol Reyes"));
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].barberName").value("Sol Reyes"));
 
         send(patch("/api/admin/bookings/" + sols.getId()), "{\"status\":\"CANCELLED\"}")
                 .andExpect(status().isOk())
@@ -154,8 +154,8 @@ class AdminApiTest extends ApiTest {
         call(delete("/api/admin/services/" + id)).andExpect(status().isNoContent());
         mvc.perform(get("/api/services")).andExpect(jsonPath("$.length()").value(5));
         call(get("/api/admin/services"))
-                .andExpect(jsonPath("$.length()").value(6))
-                .andExpect(jsonPath("$[5].active").value(false));
+                .andExpect(jsonPath("$.items.length()").value(6))
+                .andExpect(jsonPath("$.items[5].active").value(false));
 
         // Shown again
         send(put("/api/admin/services/" + id),
@@ -192,7 +192,7 @@ class AdminApiTest extends ApiTest {
         login("test-kai", "kai-password")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.barberId").value(id));
-        call(get("/api/admin/barbers")).andExpect(jsonPath("$[6].username").value("test-kai"));
+        call(get("/api/admin/barbers")).andExpect(jsonPath("$.items[6].username").value("test-kai"));
 
         // Reset: the old password stops working
         send(post("/api/admin/barbers/" + id + "/login"), "{\"username\":\"test-kai\",\"password\":\"new-password\"}")
@@ -258,14 +258,14 @@ class AdminApiTest extends ApiTest {
         mvc.perform(get("/api/barbers/" + nia)).andExpect(status().isNotFound());
         login("test-nia", BARBER_PASSWORD).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/staff/bookings").header("Authorization", niaToken)).andExpect(status().isForbidden());
-        call(get("/api/admin/barbers")).andExpect(jsonPath("$[3].active").value(false));
+        call(get("/api/admin/barbers")).andExpect(jsonPath("$.items[3].active").value(false));
     }
 
     @Test
     void adminSeesBookingsOutsideABarbersHours() throws Exception {
         booking("Sol", TUESDAY, "12:00", BookingStatus.BOOKED);
         call(get("/api/admin/barbers"))
-                .andExpect(jsonPath("$[?(@.name == 'Sol Reyes')].conflicts.length()").value(0));
+                .andExpect(jsonPath("$.items[?(@.name == 'Sol Reyes')].conflicts.length()").value(0));
 
         Barber sol = barber("Sol");
         String json = barberJson("Sol Reyes", "").replace("\"exceptions\":[]",
@@ -320,12 +320,12 @@ class AdminApiTest extends ApiTest {
         reviews.save(new Review("Test Approved", 4, "Good.", true, NOW));
 
         call(get("/api/admin/reviews").param("status", "pending"))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("Test Pending"))
-                .andExpect(jsonPath("$[0].approved").value(false));
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].name").value("Test Pending"))
+                .andExpect(jsonPath("$.items[0].approved").value(false));
         send(patch("/api/admin/reviews/" + pending.getId()), "{\"approved\":true}")
                 .andExpect(jsonPath("$.approved").value(true));
-        call(get("/api/admin/reviews").param("status", "pending")).andExpect(jsonPath("$.length()").value(0));
+        call(get("/api/admin/reviews").param("status", "pending")).andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get("/api/reviews")).andExpect(jsonPath("$.reviews[?(@.name == 'Test Pending')]").exists());
 
         call(delete("/api/admin/reviews/" + pending.getId())).andExpect(status().isNoContent());
@@ -339,13 +339,13 @@ class AdminApiTest extends ApiTest {
         message("Boris", NOW);
 
         call(get("/api/admin/messages"))
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].name").value("Boris")) // newest first
-                .andExpect(jsonPath("$[1].read").value(false));
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].name").value("Boris")) // newest first
+                .andExpect(jsonPath("$.items[1].read").value(false));
         send(patch("/api/admin/messages/" + older.getId()), "{\"read\":true}")
                 .andExpect(jsonPath("$.read").value(true));
         call(delete("/api/admin/messages/" + older.getId())).andExpect(status().isNoContent());
-        call(get("/api/admin/messages")).andExpect(jsonPath("$.length()").value(1));
+        call(get("/api/admin/messages")).andExpect(jsonPath("$.items.length()").value(1));
         call(delete("/api/admin/messages/" + older.getId())).andExpect(status().isNotFound());
     }
 

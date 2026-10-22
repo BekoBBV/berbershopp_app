@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import { getSession, isSessionExpired } from "./api"
 import type { LoginResponse } from "./types"
 
 /**
@@ -61,4 +62,15 @@ function subscribe(onChange: () => void) {
 /** The signed-in customer; the component updates when they sign in or out. */
 export function useCustomer() {
   return useSyncExternalStore(subscribe, getCustomer, () => null)
+}
+
+/**
+ * The token of whoever is signed in on this browser (customer first, then staff), or undefined
+ * for a guest. Signed-in visitors may search, sort and page the public lists.
+ */
+export function useViewerToken(): string | undefined {
+  const customer = useCustomer()
+  if (customer) return customer.token
+  const staff = getSession()
+  return staff && !isSessionExpired(staff) ? staff.token : undefined
 }

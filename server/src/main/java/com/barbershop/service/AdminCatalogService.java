@@ -1,8 +1,9 @@
 package com.barbershop.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -22,6 +23,8 @@ import com.barbershop.dto.AdminBarberDto;
 import com.barbershop.dto.AdminServiceDto;
 import com.barbershop.dto.BarberLoginRequest;
 import com.barbershop.dto.BarberRequest;
+import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.PageDto;
 import com.barbershop.dto.ServiceRequest;
 import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.error.ApiException;
@@ -35,6 +38,7 @@ import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.BookingRepository;
 import com.barbershop.repository.ServiceItemRepository;
 import com.barbershop.repository.UserRepository;
+import com.barbershop.util.Paging;
 
 /**
  * The admin's side of services and barbers. Nothing is ever deleted: services are hidden
@@ -69,11 +73,24 @@ public class AdminCatalogService {
 
     // ---- Services ----
 
-    public List<AdminServiceDto> listServices() {
-        return services.findAll().stream()
-                .sorted(Comparator.comparingInt(ServiceItem::getSortOrder))
-                .map(AdminServiceDto::from)
-                .toList();
+    /** All services (hidden ones too) matching the search text, price range and shown/hidden state. */
+    public PageDto<AdminServiceDto> searchServices(String text, Boolean active, BigDecimal minPrice, BigDecimal maxPrice,
+            ListQuery list) {
+        List<Criteria> filters = Paging.filters();
+        if (text != null) {
+            filters.add(Paging.contains(text, "name", "description", "label"));
+        }
+        if (active != null) {
+            filters.add(Criteria.where("active").is(active));
+        }
+        if (minPrice != null) {
+            filters.add(Criteria.where("price").gte(minPrice));
+        }
+        if (maxPrice != null) {
+            filters.add(Criteria.where("price").lte(maxPrice));
+        }
+        return Paging.find(mongo, ServiceItem.class, filters, list, CatalogService.SERVICE_SORTS, "order,asc",
+                page -> page.stream().map(AdminServiceDto::from).toList());
     }
 
     public AdminServiceDto createService(ServiceRequest request) {
@@ -115,14 +132,28 @@ public class AdminCatalogService {
 
     // ---- Barbers ----
 
-    public List<AdminBarberDto> listBarbers() {
+    /** All barbers (inactive ones too) matching the search text, working day and active state. */
+    public PageDto<AdminBarberDto> searchBarbers(String text, Boolean active, DayOfWeek day, ListQuery list) {
+        List<Criteria> filters = Paging.filters();
+        if (text != null) {
+            filters.add(Paging.contains(text, "name", "handle", "specialty", "bio"));
+        }
+        if (active != null) {
+            filters.add(Criteria.where("active").is(active));
+        }
+        if (day != null) {
+            filters.add(Criteria.where("weeklyHours.day").is(day));
+        }
+        return Paging.find(mongo, Barber.class, filters, list, CatalogService.BARBER_SORTS, "order,asc", this::toDtos);
+    }
+
+    /** One page of barbers with their login names and clashes, loaded with one query each. */
+    private List<AdminBarberDto> toDtos(List<Barber> page) {
         Map<String, String> usernames = users.findAll().stream()
                 .filter(u -> u.getBarberId() != null)
                 .collect(Collectors.toMap(User::getBarberId, User::getUsername, (a, b) -> a));
-        List<Barber> all = barbers.findAll();
-        Map<String, List<StaffBookingDto>> conflicts = schedules.conflicts(all);
-        return all.stream()
-                .sorted(Comparator.comparingInt(Barber::getSortOrder))
+        Map<String, List<StaffBookingDto>> conflicts = schedules.conflicts(page);
+        return page.stream()
                 .map(b -> AdminBarberDto.from(b, schedules.upcoming(b.getExceptions()), usernames.get(b.getId()),
                         conflicts.getOrDefault(b.getId(), List.of())))
                 .toList();

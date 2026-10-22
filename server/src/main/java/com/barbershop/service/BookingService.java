@@ -24,6 +24,8 @@ import org.springframework.stereotype.Service;
 import com.barbershop.config.BookingRules;
 import com.barbershop.dto.BookingDto;
 import com.barbershop.dto.CreateBookingRequest;
+import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.PageDto;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
 import com.barbershop.model.Barber;
@@ -32,6 +34,7 @@ import com.barbershop.model.BookingStatus;
 import com.barbershop.model.ServiceItem;
 import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.BookingRepository;
+import com.barbershop.util.Paging;
 import com.barbershop.util.PhoneNumbers;
 
 /**
@@ -146,12 +149,38 @@ public class BookingService {
         return cancel(findForCustomer(code, phone, clientKey));
     }
 
-    /** The bookings made from this customer account, latest appointment first. */
-    public List<BookingDto> forAccount(String userId) {
-        List<Booking> own = bookings.findByUserIdOrderByStartsAtDesc(userId);
-        Map<String, Barber> barberById = barbers.findAllById(own.stream().map(Booking::getBarberId).distinct().toList())
-                .stream().collect(Collectors.toMap(Barber::getId, b -> b));
-        return own.stream().map(b -> toDto(b, barberById.get(b.getBarberId()))).toList();
+    /** Which of a customer's bookings to show: still to come, already over (or cancelled), or all. */
+    public enum When { UPCOMING, PAST, ALL }
+
+    static final Map<String, String> ACCOUNT_SORTS = Map.of("date", "startsAt", "service", "serviceName",
+            "price", "priceAtBooking", "status", "status");
+
+    /**
+     * The bookings made from this customer account. The search text matches the service and the
+     * booking code. Upcoming = booked and not over yet, earliest first; otherwise latest first.
+     */
+    public PageDto<BookingDto> forAccount(String userId, When when, BookingStatus status, ListQuery list) {
+        Instant now = clock.instant();
+        List<Criteria> filters = Paging.filters();
+        filters.add(Criteria.where("userId").is(userId));
+        if (when == When.UPCOMING) {
+            filters.add(Criteria.where("status").is(BookingStatus.BOOKED).and("endsAt").gt(now));
+        } else if (when == When.PAST) {
+            filters.add(new Criteria().orOperator(Criteria.where("status").ne(BookingStatus.BOOKED),
+                    Criteria.where("endsAt").lte(now)));
+        }
+        if (status != null) {
+            filters.add(Criteria.where("status").is(status));
+        }
+        if (list.text() != null) {
+            filters.add(Paging.contains(list.text(), "serviceName", "code"));
+        }
+        return Paging.find(mongo, Booking.class, filters, list, ACCOUNT_SORTS,
+                when == When.UPCOMING ? "date,asc" : "date,desc", page -> {
+                    Map<String, Barber> barberById = barbers.findAllById(page.stream().map(Booking::getBarberId).distinct().toList())
+                            .stream().collect(Collectors.toMap(Barber::getId, b -> b));
+                    return page.stream().map(b -> toDto(b, barberById.get(b.getBarberId()))).toList();
+                });
     }
 
     /** Cancels one of the customer's own bookings (same rules as with code + phone). */

@@ -71,13 +71,13 @@ class AccountApiTest extends ApiTest {
         String late = code(book(auth, "15:00", "0888 123 456"));
         code(book(null, "12:00", "0899 111 222")); // a guest booking: not in anyone's account
 
-        mvc.perform(get("/api/account/bookings").header("Authorization", auth))
+        mvc.perform(get("/api/account/bookings").param("when", "ALL").header("Authorization", auth))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].code").value(late)) // latest appointment first
-                .andExpect(jsonPath("$[1].code").value(early))
-                .andExpect(jsonPath("$[0].barberName").isString())
-                .andExpect(jsonPath("$[0].cancellable").value(true));
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].code").value(late)) // latest appointment first
+                .andExpect(jsonPath("$.items[1].code").value(early))
+                .andExpect(jsonPath("$.items[0].barberName").isString())
+                .andExpect(jsonPath("$.items[0].cancellable").value(true));
     }
 
     @Test
@@ -125,7 +125,7 @@ class AccountApiTest extends ApiTest {
         // A booking by staff while signed in is not linked to the staff login
         code(book(adminBearer(), "13:00", "0899 333 444"));
         mvc.perform(get("/api/account/bookings").header("Authorization", alex))
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.items.length()").value(0));
     }
 
     @Test

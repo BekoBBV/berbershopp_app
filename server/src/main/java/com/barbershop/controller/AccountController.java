@@ -1,7 +1,6 @@
 package com.barbershop.controller;
 
-import java.util.List;
-
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -9,12 +8,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.dto.AccountDto;
 import com.barbershop.dto.BookingDto;
+import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.PageDto;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
+import com.barbershop.model.BookingStatus;
 import com.barbershop.model.Role;
 import com.barbershop.model.User;
 import com.barbershop.repository.UserRepository;
@@ -22,6 +25,7 @@ import com.barbershop.service.BookingService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 /** "My account" for signed-in customers (role USER): their details and their own bookings. */
 @RestController
@@ -46,9 +50,12 @@ public class AccountController {
     }
 
     @GetMapping("/bookings")
-    @Operation(summary = "My bookings", description = "Every booking made while signed in, latest appointment first.")
-    public List<BookingDto> bookings(@AuthenticationPrincipal Jwt jwt) {
-        return bookingService.forAccount(requireCustomerId(jwt));
+    @Operation(summary = "My bookings", description = "Bookings made while signed in. when=UPCOMING (default, soonest first), "
+            + "PAST or ALL (latest first); filter by status, search the service or code; sort by date, service, price or status.")
+    public PageDto<BookingDto> bookings(@AuthenticationPrincipal Jwt jwt, @Valid @ParameterObject ListQuery list,
+            @RequestParam(defaultValue = "UPCOMING") BookingService.When when,
+            @RequestParam(required = false) BookingStatus status) {
+        return bookingService.forAccount(requireCustomerId(jwt), when, status, list);
     }
 
     @PostMapping("/bookings/{code}/cancel")

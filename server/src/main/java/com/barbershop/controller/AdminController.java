@@ -1,9 +1,8 @@
 package com.barbershop.controller;
 
 import java.time.LocalDate;
-import java.util.Comparator;
-import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,8 +17,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.barbershop.dto.AdminReviewDto;
+import com.barbershop.dto.ListQuery;
 import com.barbershop.dto.MessageDto;
 import com.barbershop.dto.MessageUpdateRequest;
+import com.barbershop.dto.PageDto;
 import com.barbershop.dto.ReviewUpdateRequest;
 import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.dto.StatsDto;
@@ -32,6 +33,7 @@ import com.barbershop.model.Review;
 import com.barbershop.repository.MessageRepository;
 import com.barbershop.repository.ReviewRepository;
 import com.barbershop.security.StaffUser;
+import com.barbershop.service.InboxService;
 import com.barbershop.service.StaffBookingService;
 import com.barbershop.service.StatsService;
 
@@ -39,6 +41,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 /** Admin: every booking, stats, review moderation and the contact inbox. */
 @RestController
@@ -51,24 +55,28 @@ public class AdminController {
     private final StatsService stats;
     private final ReviewRepository reviews;
     private final MessageRepository messages;
+    private final InboxService inbox;
 
     public AdminController(StaffBookingService staffBookings, StatsService stats, ReviewRepository reviews,
-            MessageRepository messages) {
+            MessageRepository messages, InboxService inbox) {
         this.staffBookings = staffBookings;
         this.stats = stats;
         this.reviews = reviews;
         this.messages = messages;
+        this.inbox = inbox;
     }
 
     // ---- Bookings ----
 
     @GetMapping("/bookings")
-    @Operation(summary = "All bookings", description = "Dates are inclusive. Default: the last 7 days and the next 30.")
-    public List<StaffBookingDto> bookings(@RequestParam(required = false) String barberId,
+    @Operation(summary = "All bookings", description = "Dates are inclusive. Default: the last 7 days and the next 30. "
+            + "Search by customer, phone, email, code, service or notes; sort by date, service, customer, price or status.")
+    public PageDto<StaffBookingDto> bookings(@Valid @ParameterObject ListQuery list,
+            @RequestParam(required = false) String barberId,
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false) BookingStatus status) {
-        return staffBookings.list(barberId == null || barberId.isBlank() ? null : barberId, from, to, status);
+        return staffBookings.list(barberId == null || barberId.isBlank() ? null : barberId, from, to, status, list);
     }
 
     @PatchMapping("/bookings/{id}")
@@ -89,8 +97,11 @@ public class AdminController {
     // ---- Reviews ----
 
     @GetMapping("/reviews")
-    @Operation(summary = "Reviews, newest first", description = "status=pending or approved; all when left out.")
-    public List<AdminReviewDto> reviews(@RequestParam(required = false) String status) {
+    @Operation(summary = "Reviews, newest first", description = "status=pending or approved (all when left out), "
+            + "minRating, search by name or text; sort by date, rating or name.")
+    public PageDto<AdminReviewDto> reviews(@Valid @ParameterObject ListQuery list,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) @Min(1) @Max(5) Integer minRating) {
         Boolean approved = switch (status == null ? "" : status) {
             case "" -> null;
             case "pending" -> false;
@@ -98,11 +109,8 @@ public class AdminController {
             default -> throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
                     "status must be pending or approved");
         };
-        return reviews.findAll().stream()
-                .filter(r -> approved == null || r.isApproved() == approved)
-                .sorted(Comparator.comparing(Review::getCreatedAt).reversed())
-                .map(AdminReviewDto::from)
-                .toList();
+        return inbox.searchReviews(list.text(), approved, minRating, list)
+                .map(page -> page.stream().map(AdminReviewDto::from).toList());
     }
 
     @PatchMapping("/reviews/{id}")
@@ -123,9 +131,11 @@ public class AdminController {
     // ---- Messages ----
 
     @GetMapping("/messages")
-    @Operation(summary = "Contact messages, newest first (kept for 90 days)")
-    public List<MessageDto> messages() {
-        return messages.findAllByOrderByCreatedAtDesc().stream().map(MessageDto::from).toList();
+    @Operation(summary = "Contact messages, newest first (kept for 90 days)",
+            description = "read=true / false (all when left out), search by name, contact or text; sort by date or name.")
+    public PageDto<MessageDto> messages(@Valid @ParameterObject ListQuery list,
+            @RequestParam(required = false) Boolean read) {
+        return inbox.searchMessages(list.text(), read, list).map(page -> page.stream().map(MessageDto::from).toList());
     }
 
     @PatchMapping("/messages/{id}")

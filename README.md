@@ -35,6 +35,10 @@ Customers book online as a guest or with their own account; barbers and the owne
 - Working hours start on the full hour, so bookings always line up with them; available times never overlap a booking
 - Changing hours never cancels bookings: upcoming bookings outside the new hours are listed as a warning until they are handled
 
+**Lists** (every list view)
+- Search plus at least two more filters, sorting and paging — done by MongoDB, the same way everywhere (`util/Paging.java` on the server, `ListToolbar` + `Pager` on the site)
+- Access levels: guests see the plain lists on the home page; signed-in visitors (customers or staff) can search, sort and page them; staff and the admin get it on every staff list (bookings, services, barbers, reviews, messages), and customers in My bookings
+
 **Polish**
 - Works on phones (checked at 375 px on every page) and with the keyboard: skip link, visible focus, selected choices announced to screen readers, form errors linked to their fields
 - Forms check your input as you go (same rules as the server) and every page has its own tab title
@@ -196,7 +200,7 @@ cd server
 
 Stop a running `spring-boot:run` first: the test build replaces the class files, and the dev server's automatic restart can catch them half-built (it then answers every request with 401 until restarted).
 
-The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), paging / sorting / search on every list (who may search, filters, sort order, bad parameters), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 The frontend has unit tests for the form checks and date helpers:
 

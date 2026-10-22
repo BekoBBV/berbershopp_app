@@ -2,7 +2,7 @@ import { createBrowserRouter } from "react-router"
 import Home from "../pages/Home"
 import { StaffLogin } from "../pages/staff/StaffLogin"
 import { AdminGuard, BarberGuard } from "../pages/staff/StaffLayout"
-import { BarberDashboard, StaffHours } from "../pages/staff/BarberPages"
+import { BarberBookings, BarberDashboard, StaffHours } from "../pages/staff/BarberPages"
 import { AdminBookings, AdminOverview } from "../pages/staff/AdminDashboard"
 import { AdminServices } from "../pages/staff/AdminServices"
 import { AdminBarbers } from "../pages/staff/AdminBarbers"
@@ -35,6 +35,7 @@ export const router = createBrowserRouter([
     Component: BarberGuard,
     children: [
       { index: true, Component: BarberDashboard },
+      { path: "bookings", Component: BarberBookings },
       { path: "hours", Component: StaffHours },
     ],
   },

@@ -1,8 +1,10 @@
 package com.barbershop.controller;
 
-import java.util.List;
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.util.Map;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,6 +21,8 @@ import com.barbershop.dto.AdminBarberDto;
 import com.barbershop.dto.AdminServiceDto;
 import com.barbershop.dto.BarberLoginRequest;
 import com.barbershop.dto.BarberRequest;
+import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.PageDto;
 import com.barbershop.dto.ServiceRequest;
 import com.barbershop.service.AdminCatalogService;
 
@@ -25,6 +30,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.PositiveOrZero;
 
 /** Admin: services, barbers and barber logins. DELETE hides or deactivates; nothing is erased. */
 @RestController
@@ -40,9 +46,14 @@ public class AdminCatalogController {
     }
 
     @GetMapping("/services")
-    @Operation(summary = "All services, including hidden ones")
-    public List<AdminServiceDto> services() {
-        return catalog.listServices();
+    @Operation(summary = "All services, including hidden ones",
+            description = "active=true / false (all when left out), price range, search by name, description or label; "
+                    + "sort by order, name or price.")
+    public PageDto<AdminServiceDto> services(@Valid @ParameterObject ListQuery list,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) @PositiveOrZero BigDecimal minPrice,
+            @RequestParam(required = false) @PositiveOrZero BigDecimal maxPrice) {
+        return catalog.searchServices(list.text(), active, minPrice, maxPrice, list);
     }
 
     @PostMapping("/services")
@@ -66,9 +77,13 @@ public class AdminCatalogController {
     }
 
     @GetMapping("/barbers")
-    @Operation(summary = "All barbers, including inactive ones, with exceptions and login name")
-    public List<AdminBarberDto> barbers() {
-        return catalog.listBarbers();
+    @Operation(summary = "All barbers, including inactive ones, with exceptions and login name",
+            description = "active=true / false (all when left out), working day, search by name, handle, specialty or bio; "
+                    + "sort by order or name.")
+    public PageDto<AdminBarberDto> barbers(@Valid @ParameterObject ListQuery list,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) DayOfWeek day) {
+        return catalog.searchBarbers(list.text(), active, day, list);
     }
 
     @PostMapping("/barbers")

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -11,14 +12,14 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.barbershop.config.BookingRules;
+import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.PageDto;
 import com.barbershop.dto.StaffBookingDto;
 import com.barbershop.error.ApiException;
 import com.barbershop.error.ErrorCode;
@@ -28,6 +29,8 @@ import com.barbershop.model.BookingStatus;
 import com.barbershop.repository.BarberRepository;
 import com.barbershop.repository.BookingRepository;
 import com.barbershop.security.StaffUser;
+import com.barbershop.util.Paging;
+import com.barbershop.util.PhoneNumbers;
 
 /**
  * Bookings as staff see and manage them. Barbers only ever see and change their own
@@ -60,11 +63,16 @@ public class StaffBookingService {
         this.clock = clock;
     }
 
+    static final Map<String, String> BOOKING_SORTS = Map.of("date", "startsAt", "service", "serviceName",
+            "customer", "customerName", "price", "priceAtBooking", "status", "status");
+
     /**
-     * Bookings starting on dates from..to (inclusive, shop time), earliest first.
-     * {@code barberId} null means every barber (admin only); {@code status} null means any status.
+     * One page of bookings starting on dates from..to (inclusive, shop time), earliest first unless
+     * sorted otherwise. {@code barberId} null means every barber (admin only); {@code status} null
+     * means any status; the search text matches customer, phone, email, code, service and notes.
      */
-    public List<StaffBookingDto> list(String barberId, LocalDate from, LocalDate to, BookingStatus status) {
+    public PageDto<StaffBookingDto> list(String barberId, LocalDate from, LocalDate to, BookingStatus status,
+            ListQuery list) {
         LocalDate today = LocalDate.now(clock.withZone(rules.timezone()));
         LocalDate start = from != null ? from : today.minusDays(DEFAULT_DAYS_BACK);
         LocalDate end = to != null ? to : today.plusDays(rules.maxDaysAhead());
@@ -81,10 +89,28 @@ public class StaffBookingService {
         if (status != null) {
             criteria = criteria.and("status").is(status);
         }
-        List<Booking> found = mongo.find(Query.query(criteria).with(Sort.by("startsAt")), Booking.class);
-        Map<String, Barber> barbersById = barbers.findAll().stream()
-                .collect(Collectors.toMap(Barber::getId, Function.identity()));
-        return found.stream().map(b -> toDto(b, barbersById.get(b.getBarberId()))).toList();
+        List<Criteria> filters = Paging.filters();
+        filters.add(criteria);
+        if (list.text() != null) {
+            filters.add(searchText(list.text()));
+        }
+        return Paging.find(mongo, Booking.class, filters, list, BOOKING_SORTS, "date,asc", page -> {
+            Map<String, Barber> barbersById = barbers.findAll().stream()
+                    .collect(Collectors.toMap(Barber::getId, Function.identity()));
+            return page.stream().map(b -> toDto(b, barbersById.get(b.getBarberId()))).toList();
+        });
+    }
+
+    /** Customer name, phone (as typed or normalised), email, booking code, service or notes. */
+    static Criteria searchText(String text) {
+        List<Criteria> any = new ArrayList<>(List.of(
+                Paging.contains(text, "customerName", "phone", "email", "code", "serviceName", "notes")));
+        try {
+            any.add(Paging.contains(PhoneNumbers.normalize(text), "phone")); // "0888 123 456" finds +359888123456
+        } catch (IllegalArgumentException notAPhoneNumber) {
+            // Only the plain text search
+        }
+        return new Criteria().orOperator(any);
     }
 
     /**

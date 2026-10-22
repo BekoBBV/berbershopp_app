@@ -8,10 +8,14 @@ import {
   Select,
   Textarea,
 } from "../../components/ui"
+import { ListToolbar, Pager } from "../../components/ListControls"
 import { api } from "../../lib/api"
+import { useListQuery, type Page } from "../../lib/paging"
 import type { Accent, AdminBarber, StaffBooking } from "../../lib/types"
 import {
   accents,
+  allDays,
+  dayNames,
   plural,
   send,
   token,
@@ -52,7 +56,10 @@ const toDraft = (item: AdminBarber): BarberDraft => ({
 })
 
 export function AdminBarbers() {
-  const { data: items, error, reload } = useStaffLoad<AdminBarber[]>("/admin/barbers")
+  const list = useListQuery({ sort: "order,asc", filters: { active: "", day: "" } })
+  const load = useStaffLoad<Page<AdminBarber>>(`/admin/barbers?${list.query}`)
+  const { error, reload } = load
+  const items = load.data?.items
   const [draft, setDraft] = useState(emptyBarber)
   const [editing, setEditing] = useState("")
   const [loginFor, setLoginFor] = useState<AdminBarber | null>(null)
@@ -260,8 +267,43 @@ export function AdminBarbers() {
           </div>
         </form>
       ) : null}
+      <Heading level={2}>All barbers</Heading>
+      <ListToolbar
+        list={list}
+        searchLabel="Search barbers"
+        placeholder="Name, handle, specialty…"
+        sorts={[
+          ["order,asc", "Shop order"],
+          ["name,asc", "Name A–Z"],
+          ["name,desc", "Name Z–A"],
+        ]}
+      >
+        <Select
+          label="Status"
+          value={list.filters.active}
+          onChange={(e) => list.setFilter("active", e.target.value)}
+        >
+          <option value="">All</option>
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </Select>
+        <Select
+          label="Works on"
+          value={list.filters.day}
+          onChange={(e) => list.setFilter("day", e.target.value)}
+        >
+          <option value="">Any day</option>
+          {allDays.map((day) => (
+            <option key={day} value={day}>
+              {dayNames[day]}
+            </option>
+          ))}
+        </Select>
+      </ListToolbar>
       {!items ? (
         <Loading error={error} />
+      ) : !items.length ? (
+        <p className="account-empty">No barbers match this search.</p>
       ) : (
         <div className="booking-table">
           {items.map((item) => (
@@ -323,6 +365,7 @@ export function AdminBarbers() {
           ))}
         </div>
       )}
+      <Pager data={load.data} list={list} noun="barber" />
     </div>
   )
 }

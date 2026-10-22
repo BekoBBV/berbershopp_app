@@ -436,3 +436,18 @@ h1[tabindex="-1"]:focus { outline: none; }
   .account-bookings article > div:first-of-type { grid-column: 1 / -1; }
   .account-bookings .status { justify-self: start; }
 }
+
+/* Lists: search / filter / sort bar and pager (see components/ListControls.tsx) */
+.list-toolbar { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; align-items: end; margin: 0 0 18px; }
+.list-toolbar .field { margin: 0; }
+.list-search-box { position: relative; display: block; }
+.list-search-box svg { position: absolute; left: 13px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.list-search-box input { width: 100%; padding-left: 38px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 0; color: var(--muted); font-size: 13px; }
+.pager .button { min-height: 40px; padding: 0 12px; }
+.pager .button[disabled] { opacity: .35; cursor: default; }
+.list-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.list-tabs .button[aria-pressed="true"] { color: var(--ink); background: var(--acid); border-color: var(--acid); }
+@media (max-width: 760px) { .list-toolbar { grid-template-columns: 1fr 1fr; } .list-toolbar .list-search { grid-column: 1 / -1; } }
+/* The cut list sits on the light sand background: dark labels there */
+.services-section .list-toolbar .field > span:first-child, .services-section .pager { color: var(--ink); }

@@ -1,8 +1,8 @@
 package com.barbershop.controller;
 
 import java.time.LocalDate;
-import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.barbershop.dto.ListQuery;
+import com.barbershop.dto.PageDto;
 import com.barbershop.dto.ScheduleDto;
 import com.barbershop.dto.ScheduleResponse;
 import com.barbershop.dto.StaffBookingDto;
@@ -51,12 +53,13 @@ public class StaffController {
     }
 
     @GetMapping("/bookings")
-    @Operation(summary = "My bookings", description = "Dates are inclusive. Default: the last 7 days and the next 30.")
-    public List<StaffBookingDto> bookings(@AuthenticationPrincipal Jwt jwt,
+    @Operation(summary = "My bookings", description = "Dates are inclusive. Default: the last 7 days and the next 30. "
+            + "Search by customer, phone, email, code, service or notes; sort by date, service, customer, price or status.")
+    public PageDto<StaffBookingDto> bookings(@AuthenticationPrincipal Jwt jwt, @Valid @ParameterObject ListQuery list,
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false) BookingStatus status) {
-        return staffBookings.list(barberId(jwt), from, to, status);
+        return staffBookings.list(barberId(jwt), from, to, status, list);
     }
 
     @PatchMapping("/bookings/{id}")

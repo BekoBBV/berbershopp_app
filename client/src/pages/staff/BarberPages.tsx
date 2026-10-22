@@ -19,10 +19,12 @@ import {
   Loading,
   ScheduleEditor,
 } from "../../features/staff/StaffUi"
+import { BookingsBrowser } from "../../features/staff/BookingsBrowser"
 
 /** The barber's own pages: today / upcoming bookings (/staff) and working hours (/staff/hours). */
 export function BarberDashboard() {
-  const data = useBookings("/staff/bookings", false)
+  // The overview: everything from the last week to 30 days ahead (the default range) in one page
+  const data = useBookings("/staff/bookings?size=100", false)
   const now = useNow()
   const awaiting = data.bookings.filter((b) => b.awaitingStatus)
   // Still to come (including cancelled ones, so the barber sees what changed) or in progress
@@ -80,6 +82,21 @@ export function BarberDashboard() {
           />
         </>
       )}
+    </div>
+  )
+}
+
+/** /staff/bookings: all the barber's bookings with search, filters, sorting and pages. */
+export function BarberBookings() {
+  return (
+    <div className="dashboard-content">
+      <div className="dashboard-heading">
+        <div>
+          <Eyebrow>Your chair</Eyebrow>
+          <Heading level={1}>All my bookings.</Heading>
+        </div>
+      </div>
+      <BookingsBrowser admin={false} />
     </div>
   )
 }

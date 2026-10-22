@@ -1,18 +1,18 @@
 import { useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { Button, Eyebrow, Heading, Input, Select } from "../../components/ui"
+import { Button, Eyebrow, Heading } from "../../components/ui"
 import { formatMoney } from "../../lib/data"
-import type { AdminBarber, AdminStats } from "../../lib/types"
+import type { AdminStats } from "../../lib/types"
 import {
   addDays,
   formatDay,
   mondayOf,
   plural,
   shopToday,
-  useBookings,
   useStaffLoad,
 } from "../../features/staff/staffUtils"
-import { BookingRows, Feedback, Loading } from "../../features/staff/StaffUi"
+import { BookingsBrowser } from "../../features/staff/BookingsBrowser"
+import { Loading } from "../../features/staff/StaffUi"
 
 /** Admin: weekly overview with stats (/admin) and every booking with filters (/admin/bookings). */
 export function AdminOverview() {
@@ -102,18 +102,6 @@ export function AdminOverview() {
 }
 
 export function AdminBookings() {
-  const today = shopToday()
-  const [status, setStatus] = useState("")
-  const [barber, setBarber] = useState("")
-  const [from, setFrom] = useState(addDays(today, -7))
-  const [to, setTo] = useState(addDays(today, 30))
-  const query = new URLSearchParams()
-  if (barber) query.set("barberId", barber)
-  if (status) query.set("status", status)
-  if (from) query.set("from", from)
-  if (to) query.set("to", to)
-  const data = useBookings(`/admin/bookings?${query}`, true)
-  const barbers = useStaffLoad<AdminBarber[]>("/admin/barbers")
   return (
     <div className="dashboard-content">
       <div className="dashboard-heading">
@@ -122,54 +110,7 @@ export function AdminBookings() {
           <Heading level={1}>All bookings.</Heading>
         </div>
       </div>
-      <div className="admin-filters">
-        <Select
-          label="Barber"
-          value={barber}
-          onChange={(e) => setBarber(e.target.value)}
-        >
-          <option value="">All</option>
-          {(barbers.data || []).map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-              {item.active ? "" : " (inactive)"}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label="Status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">All</option>
-          <option value="BOOKED">Confirmed</option>
-          <option value="DONE">Completed</option>
-          <option value="NO_SHOW">No-show</option>
-          <option value="CANCELLED">Cancelled</option>
-        </Select>
-        <Input
-          label="From"
-          type="date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        <Input
-          label="To"
-          type="date"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-        />
-      </div>
-      <Feedback error={data.action.error || data.error} />
-      {data.loading && !data.data ? (
-        <Loading />
-      ) : (
-        <BookingRows
-          bookings={data.bookings}
-          update={data.update}
-          busy={data.action.busy}
-        />
-      )}
+      <BookingsBrowser admin />
     </div>
   )
 }

@@ -64,14 +64,14 @@ class StaffApiTest extends ApiTest {
 
         mvc.perform(get("/api/staff/bookings").header("Authorization", nia))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].time").value("10:00")) // earliest first
-                .andExpect(jsonPath("$[0].barberName").value("Nia Banks"))
-                .andExpect(jsonPath("$[0].customerName").value("Ivan Petrov"))
-                .andExpect(jsonPath("$[0].phone").value("+359888123456"))
-                .andExpect(jsonPath("$[0].email").value("ivan@example.com"))
-                .andExpect(jsonPath("$[0].price").value(28.0))
-                .andExpect(jsonPath("$[0].awaitingStatus").value(false));
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].time").value("10:00")) // earliest first
+                .andExpect(jsonPath("$.items[0].barberName").value("Nia Banks"))
+                .andExpect(jsonPath("$.items[0].customerName").value("Ivan Petrov"))
+                .andExpect(jsonPath("$.items[0].phone").value("+359888123456"))
+                .andExpect(jsonPath("$.items[0].email").value("ivan@example.com"))
+                .andExpect(jsonPath("$.items[0].price").value(28.0))
+                .andExpect(jsonPath("$.items[0].awaitingStatus").value(false));
     }
 
     @Test
@@ -82,9 +82,9 @@ class StaffApiTest extends ApiTest {
 
         mvc.perform(get("/api/staff/bookings").header("Authorization", nia)
                 .param("from", TUESDAY.toString()).param("to", TUESDAY.toString()))
-                .andExpect(jsonPath("$.length()").value(2));
+                .andExpect(jsonPath("$.items.length()").value(2));
         mvc.perform(get("/api/staff/bookings").header("Authorization", nia).param("status", "BOOKED"))
-                .andExpect(jsonPath("$.length()").value(2));
+                .andExpect(jsonPath("$.items.length()").value(2));
         mvc.perform(get("/api/staff/bookings").header("Authorization", nia)
                 .param("from", TUESDAY.toString()).param("to", MONDAY.toString()))
                 .andExpect(status().isBadRequest());
@@ -102,7 +102,7 @@ class StaffApiTest extends ApiTest {
         clock.set(at(TUESDAY, "11:30"));
         nia = bearer("test-nia", BARBER_PASSWORD); // the Monday token has expired by now
         mvc.perform(get("/api/staff/bookings").header("Authorization", nia))
-                .andExpect(jsonPath("$[0].awaitingStatus").value(true));
+                .andExpect(jsonPath("$.items[0].awaitingStatus").value(true));
 
         setStatus(nia, booking, "DONE")
                 .andExpect(status().isOk())

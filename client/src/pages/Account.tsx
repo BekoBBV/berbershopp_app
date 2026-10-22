@@ -2,12 +2,14 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { ArrowRight, LogOut, Scissors } from "lucide-react"
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { SiteFooter, SiteHeader, SprayDisc } from "../components/brand"
+import { ListToolbar, Pager } from "../components/ListControls"
 import {
   AppLink,
   Button,
   Eyebrow,
   Heading,
   Input,
+  Select,
   StatusBadge,
 } from "../components/ui"
 import { Feedback } from "../features/staff/StaffUi"
@@ -15,6 +17,7 @@ import { accents, formatDay, useNow } from "../features/staff/staffUtils"
 import { ApiError, api } from "../lib/api"
 import { setCustomer, useCustomer } from "../lib/customer"
 import { formatMoney, shop } from "../lib/data"
+import { useListQuery, type Page } from "../lib/paging"
 import type { Account, Booking, LoginResponse } from "../lib/types"
 import { errorText, useLoad } from "../lib/useLoad"
 import { usePageTitle } from "../lib/usePageTitle"
@@ -276,13 +279,21 @@ export function AccountRegister() {
 }
 
 /** /account: the signed-in customer's bookings. */
+const whenTabs: [string, string][] = [
+  ["UPCOMING", "Upcoming"],
+  ["PAST", "Past & cancelled"],
+  ["ALL", "All"],
+]
+
+/** /account: the signed-in customer's bookings, searchable, sortable and paged. */
 export function MyBookings() {
   usePageTitle("My bookings")
   const customer = useCustomer()
   const navigate = useNavigate()
   const token = customer?.token
   const account = useLoad<Account>(token ? "/account" : null, token)
-  const list = useLoad<Booking[]>(token ? "/account/bookings" : null, token)
+  const list = useListQuery({ sort: "date,asc", filters: { when: "UPCOMING", status: "" } })
+  const load = useLoad<Page<Booking>>(token ? `/account/bookings?${list.query}` : null, token)
   const [busy, setBusy] = useState("")
   const [feedback, setFeedback] = useState({ error: "", notice: "" })
   const now = useNow()
@@ -291,10 +302,9 @@ export function MyBookings() {
   if (!customer && leaving) return null
   if (!customer) return <Navigate to="/account/sign-in" replace state={{ back: "/account" }} />
 
-  const all = list.data ?? []
+  const items = load.data?.items
   const isUpcoming = (b: Booking) => b.status === "BOOKED" && new Date(b.endsAt).getTime() > now
-  const upcoming = all.filter(isUpcoming).reverse() // soonest first
-  const past = all.filter((b) => !isUpcoming(b))
+  const filtered = !!(list.q || list.filters.status)
 
   async function cancel(booking: Booking) {
     if (!window.confirm(`Cancel ${booking.serviceName} on ${formatDay(booking.date)} at ${booking.time}?`)) return
@@ -303,50 +313,13 @@ export function MyBookings() {
     try {
       await api(`/account/bookings/${encodeURIComponent(booking.code)}/cancel`, { method: "POST", token })
       setFeedback({ error: "", notice: "Cancelled. The time is free for someone else now." })
-      list.reload()
+      load.reload()
     } catch (reason) {
       setFeedback({ error: errorText(reason), notice: "" })
     } finally {
       setBusy("")
     }
   }
-
-  const rows = (bookings: Booking[], empty: ReactNode) =>
-    bookings.length ? (
-      <div className="booking-table account-bookings">
-        {bookings.map((b) => (
-          <article key={b.code} className={b.status === "CANCELLED" ? "is-cancelled" : ""}>
-            <time dateTime={b.startsAt}>
-              {formatDay(b.date)} · {b.time}
-            </time>
-            <div>
-              <Heading level={3}>{b.serviceName}</Heading>
-              <p>
-                with {b.barberName ?? "the shop"} · {formatMoney(b.price)} · code {b.code}
-              </p>
-            </div>
-            <StatusBadge status={b.status} />
-            <div className="row-actions">
-              {b.status === "BOOKED" && b.cancellable ? (
-                <Button variant="ghost" loading={busy === b.code} disabled={!!busy} onClick={() => cancel(b)}>
-                  Cancel
-                </Button>
-              ) : null}
-              {b.status === "BOOKED" && !b.cancellable && isUpcoming(b) ? (
-                <small>Call to cancel</small>
-              ) : null}
-              {b.status === "DONE" ? (
-                <AppLink to="/book/service" variant="secondary">
-                  Book again
-                </AppLink>
-              ) : null}
-            </div>
-          </article>
-        ))}
-      </div>
-    ) : (
-      <p className="account-empty">{empty}</p>
-    )
 
   return (
     <main className="account-page">
@@ -377,25 +350,98 @@ export function MyBookings() {
             </Button>
           </div>
         </div>
-        <Feedback error={feedback.error || list.error} notice={feedback.notice} />
-        {list.loading && !list.data ? (
+        <div className="list-tabs" role="group" aria-label="Which bookings">
+          {whenTabs.map(([value, label]) => (
+            <Button
+              key={value}
+              variant="secondary"
+              aria-pressed={list.filters.when === value}
+              onClick={() => {
+                list.setFilter("when", value)
+                // Upcoming reads soonest first, the others latest first
+                list.setSort(value === "UPCOMING" ? "date,asc" : "date,desc")
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <ListToolbar
+          list={list}
+          searchLabel="Search my bookings"
+          placeholder="Service or booking code…"
+          sorts={[
+            ["date,asc", "Date: earliest first"],
+            ["date,desc", "Date: latest first"],
+            ["service,asc", "Service A–Z"],
+            ["price,desc", "Price: high to low"],
+            ["price,asc", "Price: low to high"],
+          ]}
+        >
+          <Select
+            label="Status"
+            value={list.filters.status}
+            onChange={(e) => list.setFilter("status", e.target.value)}
+          >
+            <option value="">All</option>
+            <option value="BOOKED">Confirmed</option>
+            <option value="DONE">Completed</option>
+            <option value="NO_SHOW">No-show</option>
+            <option value="CANCELLED">Cancelled</option>
+          </Select>
+        </ListToolbar>
+        <Feedback error={feedback.error || load.error} notice={feedback.notice} />
+        {!items ? (
           <p className="account-empty">Loading your bookings…</p>
-        ) : (
-          <>
-            <Heading level={2}>Upcoming</Heading>
-            {rows(
-              upcoming,
+        ) : !items.length ? (
+          <p className="account-empty">
+            {filtered ? (
+              "No bookings match this search."
+            ) : list.filters.when === "UPCOMING" ? (
               <>
                 Nothing booked yet. <AppLink to="/book/service">Book a chair</AppLink> and it shows up here.
-              </>,
+              </>
+            ) : (
+              "Your past and cancelled bookings will show up here."
             )}
-            <Heading level={2}>Past</Heading>
-            {rows(past, "Your past and cancelled bookings will show up here.")}
-          </>
+          </p>
+        ) : (
+          <div className="booking-table account-bookings">
+            {items.map((b) => (
+              <article key={b.code} className={b.status === "CANCELLED" ? "is-cancelled" : ""}>
+                <time dateTime={b.startsAt}>
+                  {formatDay(b.date)} · {b.time}
+                </time>
+                <div>
+                  <Heading level={3}>{b.serviceName}</Heading>
+                  <p>
+                    with {b.barberName ?? "the shop"} · {formatMoney(b.price)} · code {b.code}
+                  </p>
+                </div>
+                <StatusBadge status={b.status} />
+                <div className="row-actions">
+                  {b.status === "BOOKED" && b.cancellable ? (
+                    <Button variant="ghost" loading={busy === b.code} disabled={!!busy} onClick={() => cancel(b)}>
+                      Cancel
+                    </Button>
+                  ) : null}
+                  {b.status === "BOOKED" && !b.cancellable && isUpcoming(b) ? (
+                    <small>Call to cancel</small>
+                  ) : null}
+                  {b.status === "DONE" ? (
+                    <AppLink to="/book/service" variant="secondary">
+                      Book again
+                    </AppLink>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
         )}
+        <Pager data={load.data} list={list} noun="booking" />
         <p className="account-note">
           You can cancel up to 2 hours before your appointment. Later than that? Call us on{" "}
-          <a href={`tel:${shop.phone.replace(/\s/g, "")}`}>{shop.phone}</a>. Bookings you made as a
+          <a href={`tel:${shop.phone.replace(/s/g, "")}`}>{shop.phone}</a>. Bookings you made as a
           guest are managed with their code under <AppLink to="/cancel">Manage booking</AppLink>.
         </p>
       </div>

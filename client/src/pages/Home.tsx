@@ -21,10 +21,15 @@ import {
   Eyebrow,
   Heading,
   Input,
+  Select,
   Textarea,
 } from "../components/ui"
+import { ListToolbar, Pager } from "../components/ListControls"
+import { allDays, dayNames } from "../features/staff/staffUtils"
 import { ApiError, api } from "../lib/api"
+import { useViewerToken } from "../lib/customer"
 import { formatMoney, shop } from "../lib/data"
+import { useListQuery, type Page } from "../lib/paging"
 import { useLoad } from "../lib/useLoad"
 import {
   checkMessage,
@@ -189,6 +194,18 @@ export default function Home() {
     barbersLoad.reload()
     reviewsLoad.reload()
   }
+  // Signed in (customer or staff): the lists below can be searched, sorted and paged.
+  // Guests see the plain lists (course rule: level 0 = read only).
+  const viewer = useViewerToken()
+  const serviceList = useListQuery({ sort: "order,asc", size: 6, filters: { minPrice: "", maxPrice: "" } })
+  const serviceSearch = useLoad<Page<Service>>(viewer ? `/services/search?${serviceList.query}` : null, viewer)
+  const barberList = useListQuery({ sort: "order,asc", size: 6, filters: { day: "" } })
+  const barberSearch = useLoad<Page<Barber>>(viewer ? `/barbers/search?${barberList.query}` : null, viewer)
+  const reviewList = useListQuery({ sort: "date,desc", size: 4, filters: { minRating: "" } })
+  const reviewSearch = useLoad<Page<Review>>(viewer ? `/reviews/search?${reviewList.query}` : null, viewer)
+  const shownServices = viewer ? (serviceSearch.data?.items ?? services) : services
+  const shownBarbers = viewer ? (barberSearch.data?.items ?? barbers) : barbers
+  const shownReviews = viewer ? (reviewSearch.data?.items ?? reviewData?.reviews) : reviewData?.reviews
   const reviewForm = useFormSubmit(
     "/reviews",
     (data) => ({
@@ -302,9 +319,37 @@ export default function Home() {
                   the details dialed in.
                 </p>
               </div>
-              {services.length ? (
+              {viewer ? (
+                <ListToolbar
+                  list={serviceList}
+                  searchLabel="Search cuts"
+                  placeholder="Fade, beard…"
+                  sorts={[
+                    ["order,asc", "Menu order"],
+                    ["price,asc", "Price: low to high"],
+                    ["price,desc", "Price: high to low"],
+                    ["name,asc", "Name A–Z"],
+                  ]}
+                >
+                  <Input
+                    label="Min price €"
+                    type="number"
+                    min={0}
+                    value={serviceList.filters.minPrice}
+                    onChange={(e) => serviceList.setFilter("minPrice", e.target.value)}
+                  />
+                  <Input
+                    label="Max price €"
+                    type="number"
+                    min={0}
+                    value={serviceList.filters.maxPrice}
+                    onChange={(e) => serviceList.setFilter("maxPrice", e.target.value)}
+                  />
+                </ListToolbar>
+              ) : null}
+              {shownServices.length ? (
                 <div className="service-grid">
-                  {services.map((service) => (
+                  {shownServices.map((service) => (
                     <MiniDisc
                       key={service.id}
                       className={`palette-${service.palette}`}
@@ -327,9 +372,10 @@ export default function Home() {
               ) : (
                 <div className="empty-state">
                   <Heading level={3}>No cuts on the list.</Heading>
-                  <p>Please check back soon.</p>
+                  <p>{viewer ? "Nothing matches this search." : "Please check back soon."}</p>
                 </div>
               )}
+              {viewer ? <Pager data={serviceSearch.data} list={serviceList} noun="cut" /> : null}
             </div>
           </section>
           <section className="section barber-section" id="barbers">
@@ -344,8 +390,38 @@ export default function Home() {
                   service.
                 </p>
               </div>
+              {viewer ? (
+                <ListToolbar
+                  list={barberList}
+                  searchLabel="Search the crew"
+                  placeholder="Name, style, @handle…"
+                  sorts={[
+                    ["order,asc", "Shop order"],
+                    ["name,asc", "Name A–Z"],
+                    ["name,desc", "Name Z–A"],
+                  ]}
+                >
+                  <Select
+                    label="Works on"
+                    value={barberList.filters.day}
+                    onChange={(e) => barberList.setFilter("day", e.target.value)}
+                  >
+                    <option value="">Any day</option>
+                    {allDays.map((day) => (
+                      <option key={day} value={day}>
+                        {dayNames[day]}
+                      </option>
+                    ))}
+                  </Select>
+                </ListToolbar>
+              ) : null}
+              {viewer && !shownBarbers.length ? (
+                <div className="empty-state">
+                  <p>Nobody matches this search.</p>
+                </div>
+              ) : null}
               <div className="barber-grid">
-                {barbers.map((barber) => (
+                {shownBarbers.map((barber) => (
                   <article
                     className={`barber-card accent-${barber.accent}`}
                     key={barber.id}
@@ -368,6 +444,7 @@ export default function Home() {
                   </article>
                 ))}
               </div>
+              {viewer ? <Pager data={barberSearch.data} list={barberList} noun="barber" /> : null}
             </div>
           </section>
           <section className="section how-section">
@@ -406,8 +483,35 @@ export default function Home() {
                   {reviewData?.averageRating.toFixed(1)} / 5
                 </Heading>
                 <p>{reviewData?.count} approved reviews</p>
+                {viewer ? (
+                  <ListToolbar
+                    list={reviewList}
+                    searchLabel="Search reviews"
+                    placeholder="Name or words…"
+                    sorts={[
+                      ["date,desc", "Newest first"],
+                      ["rating,desc", "Most stars"],
+                      ["rating,asc", "Fewest stars"],
+                      ["date,asc", "Oldest first"],
+                    ]}
+                  >
+                    <Select
+                      label="Stars"
+                      value={reviewList.filters.minRating}
+                      onChange={(e) => reviewList.setFilter("minRating", e.target.value)}
+                    >
+                      <option value="">Any</option>
+                      <option value="5">5 only</option>
+                      <option value="4">4 or more</option>
+                      <option value="3">3 or more</option>
+                    </Select>
+                  </ListToolbar>
+                ) : null}
                 <div className="review-list">
-                  {reviewData?.reviews.map((review) => (
+                  {viewer && shownReviews && !shownReviews.length ? (
+                    <p>No reviews match this search.</p>
+                  ) : null}
+                  {shownReviews?.map((review) => (
                     <article key={review.id}>
                       <span>
                         {Array.from({ length: review.rating }, (_, i) => (
@@ -419,6 +523,7 @@ export default function Home() {
                     </article>
                   ))}
                 </div>
+                {viewer ? <Pager data={reviewSearch.data} list={reviewList} noun="review" /> : null}
               </div>
               <form
                 className="details-form"

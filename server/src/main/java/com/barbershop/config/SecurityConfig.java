@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * - public site API (services, availability, bookings, reviews, …): anyone
  * - /api/auth/login, /api/auth/register: anyone; /api/auth/me: anyone signed in
  * - /api/account/**: customers with an account (role USER)
+ * - /api/services|barbers|reviews/search: anyone signed in (guests get the plain lists)
  * - /api/staff/**: barbers and the admin (Bearer token)
  * - /api/admin/**: the admin only
  */
@@ -46,6 +47,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/staff/**").hasAnyRole("BARBER", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/account/**").hasRole("USER")
+                        // Searching, sorting and paging the public lists is for signed-in visitors (any role)
+                        .requestMatchers(HttpMethod.GET, "/api/services/search", "/api/barbers/search", "/api/reviews/search")
+                        .authenticated()
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(rs -> rs
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))
