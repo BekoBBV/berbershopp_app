@@ -165,6 +165,16 @@ class AdminApiTest extends ApiTest {
                 "{\"name\":\"Kids Cut\",\"price\":17,\"palette\":\"lime\",\"active\":true}")
                 .andExpect(jsonPath("$.active").value(true));
 
+        // PATCH changes only the shown / hidden flag
+        send(patch("/api/admin/services/" + id), "{\"active\":false}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$.price").value(17))
+                .andExpect(jsonPath("$.palette").value("lime"));
+        mvc.perform(get("/api/services")).andExpect(jsonPath("$.length()").value(5));
+        send(patch("/api/admin/services/" + id), "{\"active\":true}").andExpect(jsonPath("$.active").value(true));
+        send(patch("/api/admin/services/" + id), "{}").andExpect(status().isBadRequest());
+
         // Deleted for good
         call(delete("/api/admin/services/" + id)).andExpect(status().isNoContent());
         call(get("/api/admin/services")).andExpect(jsonPath("$.items.length()").value(5));
@@ -217,6 +227,7 @@ class AdminApiTest extends ApiTest {
         login("test-kai", "kai-password")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.barberId").value(id));
+        assertThat(users.findByUsername("test-kai").orElseThrow().getCreatedAt()).isNotNull();
         call(get("/api/admin/barbers")).andExpect(jsonPath("$.items[6].username").value("test-kai"));
 
         // Reset: the old password stops working
@@ -249,6 +260,62 @@ class AdminApiTest extends ApiTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         String newSession = bearer("test-cruz", "brand-new-password");
         mvc.perform(get("/api/staff/bookings").header("Authorization", newSession)).andExpect(status().isOk());
+    }
+
+    @Test
+    void resettingABarbersLoginKeepsItBlocked() throws Exception {
+        createBarberLogin("test-melo", "Melo");
+        String melo = barber("Melo").getId();
+        String id = users.findByUsername("test-melo").orElseThrow().getId();
+        send(put("/api/admin/users/" + id), "{\"role\":\"BARBER\",\"active\":false,\"barberId\":\"%s\"}".formatted(melo))
+                .andExpect(jsonPath("$.active").value(false));
+
+        send(post("/api/admin/barbers/" + melo + "/login"), "{\"username\":\"test-melo\",\"password\":\"melo-new-password\"}")
+                .andExpect(status().isCreated());
+        login("test-melo", "melo-new-password").andExpect(status().isUnauthorized());
+        assertThat(users.findByUsername("test-melo").orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
+    void pickersGetEveryBarberByNameWithTheirLogin() throws Exception {
+        createBarberLogin("test-rook", "Rook");
+        call(get("/api/admin/barbers/options"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].name").value("Cruz Lee"))
+                .andExpect(jsonPath("$[5].name").value("Sol Reyes"))
+                .andExpect(jsonPath("$[4].username").value("test-rook"))
+                .andExpect(jsonPath("$[4].active").value(true))
+                .andExpect(jsonPath("$[0].weeklyHours").doesNotExist());
+        mvc.perform(get("/api/admin/barbers/options").header("Authorization", barberBearer("Sol")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theActiveSwitchKeepsHoursTheBarberSavedMeanwhile() throws Exception {
+        Barber sol = barber("Sol");
+        String solToken = barberBearer("Sol");
+        try {
+            // Sol changes their own hours after the admin opened the barber list
+            mvc.perform(put("/api/staff/schedule").header("Authorization", solToken).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"weeklyHours\":[{\"day\":\"WEDNESDAY\",\"start\":\"10:00\",\"end\":\"18:00\"}],\"exceptions\":[]}"))
+                    .andExpect(status().isOk());
+
+            send(patch("/api/admin/barbers/" + sol.getId()), "{\"active\":false}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.active").value(false))
+                    .andExpect(jsonPath("$.weeklyHours.length()").value(1));
+            send(patch("/api/admin/barbers/" + sol.getId()), "{\"active\":true}")
+                    .andExpect(jsonPath("$.active").value(true));
+            assertThat(barber("Sol").getWeeklyHours()).hasSize(1);
+
+            // Deactivating with an upcoming booking is refused, as with PUT
+            booking("Nia", TUESDAY, "10:00", BookingStatus.BOOKED);
+            send(patch("/api/admin/barbers/" + barber("Nia").getId()), "{\"active\":false}")
+                    .andExpect(status().isConflict());
+        } finally {
+            barbers.save(sol); // the seeded hours back
+        }
     }
 
     @Test

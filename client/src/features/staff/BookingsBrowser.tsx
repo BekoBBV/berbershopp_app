@@ -2,8 +2,7 @@ import { useState, type FormEvent } from "react"
 import { Button, Heading, Input, Select, Textarea } from "../../components/ui"
 import { ListToolbar, Pager } from "../../components/ListControls"
 import { useListQuery } from "../../lib/paging"
-import type { Page } from "../../lib/paging"
-import type { AdminBarber, StaffBooking } from "../../lib/types"
+import type { BarberOption, StaffBooking } from "../../lib/types"
 import { addDays, send, shopToday, useAction, useBookings, useStaffLoad } from "./staffUtils"
 import { BookingRows, Feedback, Loading } from "./StaffUi"
 import { limits } from "../../lib/limits"
@@ -28,7 +27,7 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
     filters: { from: addDays(today, -7), to: addDays(today, 30), status: "", barberId: "" },
   })
   const data = useBookings(`${admin ? "/admin" : "/staff"}/bookings?${list.query}`, admin)
-  const barbers = useStaffLoad<Page<AdminBarber>>(admin ? "/admin/barbers?size=100&sort=name,asc" : null)
+  const barbers = useStaffLoad<BarberOption[]>(admin ? "/admin/barbers/options" : null)
   // The admin corrects a booking's customer details, or deletes it
   const [editing, setEditing] = useState<StaffBooking | null>(null)
   const [draft, setDraft] = useState({ customerName: "", phone: "", email: "", notes: "" })
@@ -95,7 +94,7 @@ export function BookingsBrowser({ admin }: { admin: boolean }) {
             onChange={(e) => list.setFilter("barberId", e.target.value)}
           >
             <option value="">All</option>
-            {(barbers.data?.items || []).map((item) => (
+            {(barbers.data || []).map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
                 {item.active ? "" : " (inactive)"}

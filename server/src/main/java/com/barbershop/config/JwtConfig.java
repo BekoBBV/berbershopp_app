@@ -5,6 +5,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -79,15 +80,22 @@ public class JwtConfig {
     }
 
     /**
-     * A token only works while its login exists, is active and has not changed its password since
-     * the token was issued. So resetting a password (or deleting a login) signs out at once.
+     * A token only works while its login (found by the token's account id) exists, is active, still
+     * has the username, role and barber written in the token, and has not changed its password since
+     * the token was issued. So resetting a password, changing someone's rights or barber, or deleting
+     * a login signs out at once, and a new account that reuses a deleted one's email never inherits
+     * the old tokens.
      */
     private static OAuth2TokenValidator<Jwt> loginStillValid(UserRepository users) {
         OAuth2Error signInAgain = new OAuth2Error("invalid_token", "Please sign in again", null);
         return jwt -> {
-            User user = users.findByUsername(jwt.getSubject()).orElse(null);
+            String uid = jwt.getClaimAsString("uid");
+            User user = uid == null ? null : users.findById(uid).orElse(null);
             Instant issued = jwt.getIssuedAt();
             boolean valid = user != null && user.isActive()
+                    && user.getUsername().equals(jwt.getSubject())
+                    && user.getRole().name().equals(jwt.getClaimAsString("role"))
+                    && Objects.equals(user.getBarberId(), jwt.getClaimAsString("barberId"))
                     && (user.getPasswordChangedAt() == null
                             || (issued != null && !issued.isBefore(user.getPasswordChangedAt().truncatedTo(ChronoUnit.SECONDS))));
             return valid ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(signInAgain);

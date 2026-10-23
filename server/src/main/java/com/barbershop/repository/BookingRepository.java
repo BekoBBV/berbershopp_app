@@ -23,10 +23,6 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
     @Query("{ 'barberId': { $in: ?0 }, 'status': 'BOOKED', 'startsAt': { $lt: ?2 }, 'endsAt': { $gt: ?1 } }")
     List<Booking> findActiveOverlapping(Collection<String> barberIds, Instant from, Instant to);
 
-    /** How many bookings with this status a barber has starting in [from, to). */
-    @Query(value = "{ 'barberId': ?0, 'status': ?1, 'startsAt': { $gte: ?2, $lt: ?3 } }", count = true)
-    long countStartingBetween(String barberId, BookingStatus status, Instant from, Instant to);
-
     /** Upcoming bookings of one customer account, used for the per-account limit. */
     long countByUserIdAndStatusAndStartsAtAfter(String userId, BookingStatus status, Instant after);
 

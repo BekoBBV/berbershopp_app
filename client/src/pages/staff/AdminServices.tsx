@@ -61,8 +61,8 @@ export function AdminServices() {
     action
       .run(
         item.id,
-        () =>
-          send(`/admin/services/${item.id}`, "PUT", { ...item, active }),
+        // Only the shown / hidden flag, so nothing else is overwritten with what this list loaded
+        () => send(`/admin/services/${item.id}`, "PATCH", { active }),
         active
           ? `${item.name} is bookable again.`
           : `${item.name} is hidden from the booking page.`,

@@ -34,7 +34,7 @@ import com.barbershop.util.PhoneNumbers;
 /**
  * The admin's users & rights page: every login (customers, barbers, admins) with its role.
  * Safety rules: the admin can't change, block or delete their own login, and the shop always
- * keeps at least one active admin. Changing someone's role or password signs them out at once.
+ * keeps at least one active admin. Changing someone's role, barber or password signs them out at once.
  */
 @Service
 public class AdminUserService {
@@ -125,9 +125,7 @@ public class AdminUserService {
         if (request.active() != null) {
             user.setActive(request.active());
         }
-        if (roleChanged) {
-            user.setPasswordChangedAt(clock.instant()); // the old token still names the old role: sign in again
-        }
+        // A new role or barber signs the login out at once: their token no longer matches (see JwtConfig)
         boolean wasActiveAdmin = oldRole == Role.ADMIN && oldActive;
         User saved = save(user);
         if (wasActiveAdmin && (saved.getRole() != Role.ADMIN || !saved.isActive()) && activeAdmins() == 0) {

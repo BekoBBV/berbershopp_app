@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -242,19 +243,50 @@ class BookingServiceTest extends IntegrationTest {
         assertStatus(() -> bookingService.lookup(booking.code(), "0888123456", "anon-test"), HttpStatus.NOT_FOUND);
     }
 
-    // --- Helpers ---
-
     @Test
     void phoneLimitHoldsForSimultaneousBookings() throws Exception {
         // Three bookings for one phone number sent at the same moment: only two may get through
-        ExecutorService pool = Executors.newFixedThreadPool(3);
+        List<String> outcomes = simultaneously(List.of(
+                () -> book("Street Cut", "Nia", "10:00", "0888 777 666"),
+                () -> book("Street Cut", "Nia", "11:00", "0888 777 666"),
+                () -> book("Street Cut", "Nia", "12:00", "0888 777 666")));
+        assertThat(outcomes).containsExactlyInAnyOrder("booked", "booked", "PHONE_LIMIT_REACHED");
+    }
+
+    @Test
+    void accountLimitHoldsForSimultaneousBookingsWithDifferentPhones() throws Exception {
+        // One account, three phone numbers, three bookings at the same moment: still only two get through
+        List<String> outcomes = simultaneously(List.of(
+                () -> bookFromAccount("Nia", "10:00", "0888 700 001", "test-account"),
+                () -> bookFromAccount("Nia", "11:00", "0888 700 002", "test-account"),
+                () -> bookFromAccount("Nia", "12:00", "0888 700 003", "test-account")));
+        assertThat(outcomes).containsExactlyInAnyOrder("booked", "booked", "PHONE_LIMIT_REACHED");
+    }
+
+    // --- Helpers ---
+
+    private BookingDto book(String service, String barberName, String time, String phone) {
+        String barberId = barberName == null ? null : barber(barberName).getId();
+        return bookingService.create(new CreateBookingRequest(service(service).getId(), barberId, TUESDAY,
+                LocalTime.parse(time), "Test Customer", phone, "test@example.com", "Keep some length on top."));
+    }
+
+    /** A Street Cut booked from the customer account {@code userId}. */
+    private BookingDto bookFromAccount(String barberName, String time, String phone, String userId) {
+        return bookingService.create(new CreateBookingRequest(service("Street Cut").getId(), barber(barberName).getId(),
+                TUESDAY, LocalTime.parse(time), "Test Customer", phone, null, null), userId);
+    }
+
+    /** Starts these bookings at the same moment; returns "booked" or the error code for each. */
+    private static List<String> simultaneously(List<Callable<BookingDto>> attempts) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(attempts.size());
         CountDownLatch go = new CountDownLatch(1);
         List<Future<String>> results = new ArrayList<>();
-        for (String time : List.of("10:00", "11:00", "12:00")) {
+        for (Callable<BookingDto> attempt : attempts) {
             results.add(pool.submit(() -> {
                 go.await();
                 try {
-                    book("Street Cut", "Nia", time, "0888 777 666");
+                    attempt.call();
                     return "booked";
                 } catch (ResponseStatusException e) {
                     return String.valueOf(e.getBody().getProperties().get("code"));
@@ -267,13 +299,7 @@ class BookingServiceTest extends IntegrationTest {
             outcomes.add(f.get(20, TimeUnit.SECONDS));
         }
         pool.shutdown();
-        assertThat(outcomes).containsExactlyInAnyOrder("booked", "booked", "PHONE_LIMIT_REACHED");
-    }
-
-    private BookingDto book(String service, String barberName, String time, String phone) {
-        String barberId = barberName == null ? null : barber(barberName).getId();
-        return bookingService.create(new CreateBookingRequest(service(service).getId(), barberId, TUESDAY,
-                LocalTime.parse(time), "Test Customer", phone, "test@example.com", "Keep some length on top."));
+        return outcomes;
     }
 
     private Booking rawBooking(String code, Instant start) {

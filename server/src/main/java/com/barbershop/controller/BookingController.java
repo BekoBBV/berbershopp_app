@@ -1,8 +1,11 @@
 package com.barbershop.controller;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,18 +28,35 @@ import jakarta.validation.Valid;
 public class BookingController {
 
     private final BookingService bookingService;
+    private final JwtDecoder jwtDecoder;
+    private final BearerTokenResolver bearer = new DefaultBearerTokenResolver();
 
-    public BookingController(BookingService bookingService) {
+    public BookingController(BookingService bookingService, JwtDecoder jwtDecoder) {
         this.bookingService = bookingService;
+        this.jwtDecoder = jwtDecoder;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Book an appointment",
             description = "Leave barberId empty for any barber. Returns the booking with its code (e.g. FS-7K3QXM). "
-                    + "Signed in as a customer (Bearer token)? The booking is also added to My bookings.")
-    public BookingDto create(@Valid @RequestBody CreateBookingRequest request, @AuthenticationPrincipal Jwt jwt) {
-        return bookingService.create(request, AccountController.customerId(jwt));
+                    + "Signed in as a customer (Bearer token)? The booking is also added to My bookings; "
+                    + "a sign-in that no longer works books as a guest.")
+    public BookingDto create(@Valid @RequestBody CreateBookingRequest request, HttpServletRequest http) {
+        return bookingService.create(request, customerId(http));
+    }
+
+    /**
+     * The signed-in customer's account id, or null for a guest. Security skips the token on this endpoint
+     * (see SecurityConfig), so it is checked here, once; one that no longer works counts as no sign-in.
+     */
+    private String customerId(HttpServletRequest http) {
+        try {
+            String token = bearer.resolve(http);
+            return token == null ? null : AccountController.customerId(jwtDecoder.decode(token));
+        } catch (JwtException | AuthenticationException notValidAnyMore) {
+            return null;
+        }
     }
 
     // POST rather than GET so the phone number never ends up in URLs or server logs

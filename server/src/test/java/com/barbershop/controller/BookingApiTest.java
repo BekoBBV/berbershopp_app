@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.barbershop.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 
-/** The public API through real HTTP requests, the way the frontend calls it (see docs/figma-make-prompt.md §3). */
+/** The public API through real HTTP requests, the way the frontend calls it (see docs/api.md). */
 @AutoConfigureMockMvc
 class BookingApiTest extends IntegrationTest {
 

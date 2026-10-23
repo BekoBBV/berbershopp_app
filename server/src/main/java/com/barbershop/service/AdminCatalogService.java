@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 import com.barbershop.dto.AdminBarberDto;
 import com.barbershop.dto.AdminServiceDto;
 import com.barbershop.dto.BarberLoginRequest;
+import com.barbershop.dto.BarberOptionDto;
 import com.barbershop.dto.BarberRequest;
 import com.barbershop.dto.ListQuery;
 import com.barbershop.dto.PageDto;
@@ -97,7 +99,14 @@ public class AdminCatalogService {
         return AdminServiceDto.from(services.save(service));
     }
 
-    /** Hides the service from the booking page. Existing bookings keep it. */
+    /** Shows or hides the service on the booking page; only the active flag is written. */
+    public AdminServiceDto setServiceActive(String id, boolean active) {
+        service(id);
+        setActive(id, active, ServiceItem.class);
+        return AdminServiceDto.from(service(id));
+    }
+
+    /** Deletes the service for good. Refused while it has upcoming bookings; past ones keep its name and price. */
     public void deleteService(String id) {
         ServiceItem service = service(id);
         long upcoming = bookings.countByServiceIdAndStatusAndEndsAtAfter(id, BookingStatus.BOOKED, clock.instant());
@@ -132,6 +141,15 @@ public class AdminCatalogService {
         return catalog.searchBarbers(text, active, day, list).map(this::toDtos);
     }
 
+    /** Every barber (inactive ones too) by name, with their login name: for the admin's pickers. */
+    public List<BarberOptionDto> barberOptions() {
+        List<Barber> all = barbers.findAll(Sort.by("name"));
+        Map<String, String> usernames = users.findByBarberIdIn(all.stream().map(Barber::getId).toList()).stream()
+                .collect(Collectors.toMap(User::getBarberId, User::getUsername, (a, b) -> a));
+        return all.stream().map(b -> new BarberOptionDto(b.getId(), b.getName(), b.isActive(), usernames.get(b.getId())))
+                .toList();
+    }
+
     /** One page of barbers with their login names and clashes, loaded with one query each. */
     private List<AdminBarberDto> toDtos(List<Barber> page) {
         Map<String, String> usernames = users.findByBarberIdIn(page.stream().map(Barber::getId).toList()).stream()
@@ -161,9 +179,19 @@ public class AdminCatalogService {
     }
 
     /**
-     * Takes the barber off the booking page and blocks their login. Refused while they still
-     * have upcoming bookings: those need to be cancelled (or moved) first.
+     * Puts the barber on or takes them off the booking page; while inactive their login can't sign in.
+     * Deactivating is refused while they still have upcoming bookings: those need to be cancelled first.
+     * Only the active flag is written, so hours the barber saved meanwhile are kept.
      */
+    public AdminBarberDto setBarberActive(String id, boolean active) {
+        Barber barber = barber(id);
+        if (!active && barber.isActive()) {
+            requireNoUpcomingBookings(barber);
+        }
+        setActive(id, active, Barber.class);
+        return toDto(barber(id), username(id));
+    }
+
     /** Deletes a barber who never had a booking, together with their login. */
     public void deleteBarber(String id) {
         Barber barber = barber(id);
@@ -177,11 +205,18 @@ public class AdminCatalogService {
         log.info("Deleted barber {}", barber.getName());
     }
 
-    /** Creates the barber's login, or changes the username and password of the existing one. */
+    /**
+     * Creates the barber's login, or changes the username and password of the existing one. A login
+     * the admin blocked (Users & rights) stays blocked.
+     */
     public String setBarberLogin(String barberId, BarberLoginRequest request) {
         barber(barberId);
         String username = AuthService.normalize(request.username());
-        User login = users.findByBarberId(barberId).orElseGet(() -> new User(null, null, Role.BARBER, barberId));
+        User login = users.findByBarberId(barberId).orElseGet(() -> {
+            User created = new User(null, null, Role.BARBER, barberId);
+            created.setCreatedAt(clock.instant());
+            return created;
+        });
         users.findByUsername(username)
                 .filter(other -> !other.getId().equals(login.getId()))
                 .ifPresent(other -> {
@@ -190,7 +225,6 @@ public class AdminCatalogService {
         login.setUsername(username);
         login.setPasswordHash(passwordEncoder.encode(request.password()));
         login.setPasswordChangedAt(clock.instant()); // signs out sessions that used the old password
-        login.setActive(true);
         try {
             users.save(login);
         } catch (DuplicateKeyException e) {

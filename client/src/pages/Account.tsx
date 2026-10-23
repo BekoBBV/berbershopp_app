@@ -16,7 +16,7 @@ import { Feedback } from "../features/staff/StaffUi"
 import { accents, formatDay, useNow } from "../features/staff/staffUtils"
 import { ApiError, api } from "../lib/api"
 import { setCustomer, useCustomer } from "../lib/customer"
-import { formatMoney, shop } from "../lib/data"
+import { formatMoney, shop, telHref } from "../lib/data"
 import { useListQuery, type Page } from "../lib/paging"
 import type { Account, Booking, LoginResponse } from "../lib/types"
 import { errorText, useLoad } from "../lib/useLoad"
@@ -279,7 +279,6 @@ export function AccountRegister() {
   )
 }
 
-/** /account: the signed-in customer's bookings. */
 /** Change password and delete the account, each confirmed with the current password. */
 function AccountSettings({ token, onDeleted }: { token: string; onDeleted: () => void }) {
   const [current, setCurrent] = useState("")
@@ -534,7 +533,7 @@ export function MyBookings() {
         <AccountSettings token={token!} onDeleted={signOut} />
         <p className="account-note">
           You can cancel up to 2 hours before your appointment. Later than that? Call us on{" "}
-          <a href={`tel:${shop.phone.replace(/s/g, "")}`}>{shop.phone}</a>. Bookings you made as a
+          <a href={telHref(shop.phone)}>{shop.phone}</a>. Bookings you made as a
           guest are managed with their code under <AppLink to="/cancel">Manage booking</AppLink>.
         </p>
       </div>

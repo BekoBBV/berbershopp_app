@@ -32,7 +32,7 @@ import { useBooking } from "../features/booking/useBooking"
 import { ApiError, api } from "../lib/api"
 import { useCustomer } from "../lib/customer"
 import { formatAppointment, formatMoney, shop } from "../lib/data"
-import { useLoad } from "../lib/useLoad"
+import { errorText, useLoad } from "../lib/useLoad"
 import { checkBooking, useFieldChecks } from "../lib/validation"
 import type {
   Account,
@@ -62,21 +62,57 @@ const initials = (name: string) =>
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
+type Catalog = { services: Service[]; barbers: Barber[] }
+/** Kept this long, so the four steps share one download instead of fetching it on every step. */
+const CATALOG_MAX_AGE = 5 * 60_000
+type CatalogDownload = { at: number; promise: Promise<Catalog>; data?: Catalog }
+let catalogCache: CatalogDownload | null = null
+
+const isFresh = (cache: CatalogDownload | null): cache is CatalogDownload =>
+  !!cache && Date.now() - cache.at <= CATALOG_MAX_AGE
+
+function loadCatalog(): Promise<Catalog> {
+  if (!isFresh(catalogCache)) {
+    const entry: CatalogDownload = {
+      at: Date.now(),
+      promise: Promise.all([api<Service[]>("/services"), api<Barber[]>("/barbers")]).then(
+        ([services, barbers]) => {
+          entry.data = { services, barbers }
+          return entry.data
+        },
+      ),
+    }
+    // A failed download is not kept: "Try again" fetches it anew
+    entry.promise.catch(() => {
+      if (catalogCache === entry) catalogCache = null
+    })
+    catalogCache = entry
+  }
+  return catalogCache!.promise
+}
+
 function useCatalog() {
-  const [services, setServices] = useState<Service[]>([])
-  const [barbers, setBarbers] = useState<Barber[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  // Already downloaded: shown straight away, without a loading screen between steps
+  const [state, setState] = useState<{ data?: Catalog; error: string }>(() => ({
+    data: isFresh(catalogCache) ? catalogCache.data : undefined,
+    error: "",
+  }))
   useEffect(() => {
-    Promise.all([api<Service[]>("/services"), api<Barber[]>("/barbers")])
-      .then(([s, b]) => {
-        setServices(s)
-        setBarbers(b)
-      })
-      .catch((reason) => setError(reason.message))
-      .finally(() => setLoading(false))
-  }, [])
-  return { services, barbers, loading, error }
+    if (state.data) return
+    let current = true
+    loadCatalog()
+      .then((data) => current && setState({ data, error: "" }))
+      .catch((reason) => current && setState({ error: errorText(reason) }))
+    return () => {
+      current = false
+    }
+  }, [state.data])
+  return {
+    services: state.data?.services ?? [],
+    barbers: state.data?.barbers ?? [],
+    loading: !state.data && !state.error,
+    error: state.error,
+  }
 }
 function BookingHeader({ current }: { current: number }) {
   return (
@@ -257,7 +293,8 @@ export function BarberStep() {
   const catalog = useCatalog()
   useEffect(() => {
     const id = params.get("barber")
-    if (id) update({ barberId: id })
+    // A time picked for another barber doesn't carry over to this one
+    if (id) update((d) => (d.barberId === id ? {} : { barberId: id, slot: null }))
   }, [params, update])
   if (!draft.serviceId) return <Navigate to="/book/service" replace />
   if (catalog.loading || catalog.error)
@@ -662,7 +699,7 @@ export function Confirmation() {
   usePageTitle("Booking confirmed")
   const location = useLocation()
   const { reset } = useBooking()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<"" | "copied" | "failed">("")
   let booking = location.state as Booking | null
   if (!booking) {
     try {
@@ -677,9 +714,14 @@ export function Confirmation() {
   if (!booking) return <Navigate to="/book/service" replace />
   const current = booking
   async function copy() {
-    await navigator.clipboard.writeText(current.code)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+    try {
+      // Not available on plain http (except localhost) or when the browser denies it
+      await navigator.clipboard.writeText(current.code)
+      setCopied("copied")
+    } catch {
+      setCopied("failed")
+    }
+    window.setTimeout(() => setCopied(""), 2500)
   }
   return (
     <main className="result-page">
@@ -734,7 +776,12 @@ export function Confirmation() {
           <span>Booking code</span>
           <strong>{current.code}</strong>
           <Button variant="ghost" onClick={copy}>
-            <Copy /> {copied ? "Copied" : "Copy code"}
+            <Copy />{" "}
+            {copied === "copied"
+              ? "Copied"
+              : copied === "failed"
+                ? "Couldn’t copy, please write it down"
+                : "Copy code"}
           </Button>
           <p>
             {customer

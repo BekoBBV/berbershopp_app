@@ -145,10 +145,13 @@ type StaffBooking = {
 | `GET /admin/services` | *page* + `active`, `minPrice`, `maxPrice`; `q` = name, description, label; sort `order`, `name`, `price` | `Page<AdminService>` (including hidden ones) |
 | `POST /admin/services` | `{ name, description, price, label, palette }` | `201 AdminService` |
 | `PUT /admin/services/{id}` | same, plus optional `active` (`false` hides it from the booking page) | `AdminService` |
+| `PATCH /admin/services/{id}` | `{ active }`: shows or hides it, nothing else changes | `AdminService` |
 | `DELETE /admin/services/{id}` | | `204`: deleted for good (bookings keep their copy of name and price). `409` while it has upcoming bookings |
 | `GET /admin/barbers` | *page* + `active`, `day`; `q` = name, handle, specialty, bio; sort `order`, `name` | `Page<AdminBarber>` (including inactive ones) |
 | `POST /admin/barbers` | `{ name, handle, specialty, bio, photoUrl, accent, weeklyHours, exceptions }` | `201 AdminBarber` |
+| `GET /admin/barbers/options` | | `BarberOption[]`: every barber (inactive too) by name, `{ id, name, active, username }`, for pickers |
 | `PUT /admin/barbers/{id}` | same, plus optional `active` (`false` deactivates them and blocks their login; `409` while they have upcoming bookings) | `AdminBarber` |
+| `PATCH /admin/barbers/{id}` | `{ active }`: (de)activates them, hours stay as they are (`409` while they have upcoming bookings) | `AdminBarber` |
 | `DELETE /admin/barbers/{id}` | | `204`: deletes the barber and their login. Only for barbers without any bookings (`409` otherwise: deactivate them instead) |
 | `POST /admin/barbers/{id}/login` | `{ username (3–30 of a-z 0-9 . _ -), password (8+) }` | `201 { username }`: creates or resets their one login |
 | `GET /admin/reviews` | *page* + `status=pending\|approved` (all if left out), `minRating`; `q` = name, text; sort `date`, `rating`, `name` | `Page<AdminReview>`, newest first |
@@ -160,7 +163,7 @@ type StaffBooking = {
 | `DELETE /admin/messages/{id}` | | `204` |
 | `GET /admin/users` | *page* + `role` (`USER`, `BARBER`, `ADMIN`), `active`; `q` = username, name, email, phone; sort `username`, `name`, `role`, `created`, `lastLogin` | `Page<AdminUser>` |
 | `POST /admin/users` | `{ role, password (8+), username (staff), barberId (barbers), name, email, phone (customers) }` | `201 AdminUser` |
-| `PUT /admin/users/{id}` | `{ role, active, barberId, name, phone }` | `AdminUser`. A role change signs them out. Refused (`409`) for your own login and for the last active admin |
+| `PUT /admin/users/{id}` | `{ role, active, barberId, name, phone }` | `AdminUser`. A change of role or barber signs them out. Refused (`409`) for your own login and for the last active admin |
 | `PUT /admin/users/{id}/password` | `{ password (8+) }` | `204`, signs them out everywhere |
 | `DELETE /admin/users/{id}` | | `204` (not yourself, not the last admin). A customer's bookings stay, without the account |
 

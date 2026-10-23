@@ -156,6 +156,14 @@ export type AdminBarber = Barber & {
   /** Upcoming bookings outside their hours (they stay booked until someone cancels them) */
   conflicts: StaffBooking[]
 }
+/** A barber in the admin's pickers (/admin/barbers/options): no hours or bookings */
+export type BarberOption = {
+  id: string
+  name: string
+  active: boolean
+  /** Login username, null if the barber has no login yet */
+  username: string | null
+}
 export type AdminService = Service & { sortOrder: number; active: boolean }
 export type AdminReview = Review & { approved: boolean }
 export type Role = AuthUser["role"]

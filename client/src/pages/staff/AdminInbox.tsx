@@ -1,6 +1,7 @@
 import { ListToolbar, Pager } from "../../components/ListControls"
 import { useState, type FormEvent } from "react"
 import { Button, Checkbox, Eyebrow, Heading, Input, Select, Textarea } from "../../components/ui"
+import { telHref } from "../../lib/data"
 import { useListQuery, type Page } from "../../lib/paging"
 import type { AdminReview, Message } from "../../lib/types"
 import {
@@ -266,7 +267,7 @@ export function AdminMessages() {
                     href={
                       item.contact.includes("@")
                         ? `mailto:${item.contact}`
-                        : `tel:${item.contact.replace(/\s/g, "")}`
+                        : telHref(item.contact)
                     }
                   >
                     {item.contact}

@@ -119,6 +119,20 @@ class AccountApiTest extends ApiTest {
     }
 
     @Test
+    void aNewAccountWithADeletedAccountsEmailStartsWithoutItsOldSignIns() throws Exception {
+        String old = customer("test-again@example.com");
+        mvc.perform(post("/api/account/delete").header("Authorization", old).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"customer-password\"}")).andExpect(status().isNoContent());
+        String fresh = customer("test-again@example.com");
+
+        // The old sign-in (say, still open on another phone) belongs to the deleted account, not the new one
+        mvc.perform(get("/api/account").header("Authorization", old)).andExpect(status().isUnauthorized());
+        String guest = code(book(old, "10:00", "0888 123 456"));
+        org.assertj.core.api.Assertions.assertThat(bookings.findByCode(guest).orElseThrow().getUserId()).isNull();
+        mvc.perform(get("/api/account/bookings").header("Authorization", fresh)).andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
     void oneAccountPerEmail() throws Exception {
         customer("test-mira@example.com");
         register("Someone Else", "0899 000 111", "TEST-Mira@example.com", "another-password")

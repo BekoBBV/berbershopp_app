@@ -79,6 +79,23 @@ class AdminUserApiTest extends ApiTest {
     }
 
     @Test
+    void movingABarberLoginToAnotherBarberSignsItOut() throws Exception {
+        String admin = adminBearer();
+        String id = create(admin, """
+                {"role":"BARBER","username":"test-nia","barberId":"%s","password":"barber-password"}""".formatted(barber("Nia").getId()));
+        String old = bearer("test-nia", "barber-password");
+        mvc.perform(get("/api/staff/bookings").header("Authorization", old)).andExpect(status().isOk());
+
+        send(admin, put("/api/admin/users/" + id), """
+                {"role":"BARBER","active":true,"barberId":"%s"}""".formatted(barber("Cruz").getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.barberName").value("Cruz Lee"));
+        // The old token still names Nia: it stops working instead of showing Nia's bookings
+        mvc.perform(get("/api/staff/bookings").header("Authorization", old)).andExpect(status().isUnauthorized());
+        login("test-nia", "barber-password").andExpect(jsonPath("$.user.barberId").value(barber("Cruz").getId()));
+    }
+
+    @Test
     void blockingResettingAndDeleting() throws Exception {
         String admin = adminBearer();
         String id = create(admin, CUSTOMER);

@@ -5,7 +5,10 @@ export const shop = {
   timezone: "Europe/Sofia",
 }
 
-export const formatMoney = (amount: number) =>
+/** A tel: link for a phone number as people write it, e.g. "+359 32 555 014". */
+export const telHref = (phone: string) => `tel:${phone.replace(/\s/g, "")}`
+
+export const formatMoney =(amount: number) =>
   new Intl.NumberFormat("bg-BG", {
     style: "currency",
     currency: "EUR",

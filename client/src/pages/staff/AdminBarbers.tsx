@@ -115,8 +115,8 @@ export function AdminBarbers() {
     action
       .run(
         item.id,
-        () =>
-          send(`/admin/barbers/${item.id}`, "PUT", { ...toDraft(item), active }),
+        // Only the active flag: hours the barber saved since this list loaded are kept
+        () => send(`/admin/barbers/${item.id}`, "PATCH", { active }),
         active ? `${item.name} is back on the booking page.` : `${item.name} is deactivated.`,
       )
       .then((ok) => ok && reload())

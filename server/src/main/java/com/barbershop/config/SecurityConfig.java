@@ -11,8 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
@@ -66,25 +64,16 @@ public class SecurityConfig {
     }
 
     /**
-     * Reads the Bearer token. On the public booking endpoint a token that no longer works (expired,
-     * password changed, account blocked or deleted) is ignored, so the visitor simply books as a
-     * guest instead of getting 401; everywhere else it is checked as usual.
+     * Reads the Bearer token, except on the public booking endpoint: BookingController checks the token
+     * there itself (once), so a sign-in that no longer works (expired, password changed, account blocked
+     * or deleted) simply books as a guest instead of getting 401. Everywhere else it is checked as usual.
      */
     @Bean
-    BearerTokenResolver bearerTokenResolver(JwtDecoder jwtDecoder) {
+    BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
-        return request -> {
-            String token = standard.resolve(request);
-            if (token == null || !"POST".equals(request.getMethod()) || !"/api/bookings".equals(request.getRequestURI())) {
-                return token;
-            }
-            try {
-                jwtDecoder.decode(token);
-                return token;
-            } catch (JwtException notValidAnyMore) {
-                return null;
-            }
-        };
+        return request -> "POST".equals(request.getMethod()) && "/api/bookings".equals(request.getRequestURI())
+                ? null
+                : standard.resolve(request);
     }
 
     /** The token's "role" claim (ADMIN / BARBER / USER) becomes ROLE_ADMIN / ROLE_BARBER / ROLE_USER. */

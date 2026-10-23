@@ -4,7 +4,7 @@ import { ListToolbar, Pager } from "../../components/ListControls"
 import { Button, Checkbox, Eyebrow, Heading, Input, Select } from "../../components/ui"
 import { getSession } from "../../lib/api"
 import { useListQuery, type Page } from "../../lib/paging"
-import type { AdminBarber, AdminUser, Role } from "../../lib/types"
+import type { AdminUser, BarberOption, Role } from "../../lib/types"
 import {
   formatDateTime,
   plural,
@@ -55,7 +55,7 @@ export function AdminUsers() {
   const me = getSession()?.user.username
   const list = useListQuery({ sort: "role,asc", filters: { role: "", active: "" } })
   const load = useStaffLoad<Page<AdminUser>>(`/admin/users?${list.query}`)
-  const barbers = useStaffLoad<Page<AdminBarber>>("/admin/barbers?size=100&sort=name,asc")
+  const barbers = useStaffLoad<BarberOption[]>("/admin/barbers/options")
   const [draft, setDraft] = useState(emptyDraft)
   const [editing, setEditing] = useState<AdminUser | null>(null)
   const action = useAction()
@@ -104,7 +104,7 @@ export function AdminUsers() {
         if (draft.password) await send(`/admin/users/${editing.id}/password`, "PUT", { password: draft.password })
       },
       editing
-        ? `Saved. ${editing.username} has to sign in again if their role or password changed.`
+        ? `Saved. ${editing.username} has to sign in again if their role, barber or password changed.`
         : "Login added.",
     )
     if (ok) {
@@ -141,7 +141,7 @@ export function AdminUsers() {
   }
 
   // Barbers without a login, plus the one this login already belongs to
-  const freeBarbers = (barbers.data?.items || []).filter(
+  const freeBarbers = (barbers.data || []).filter(
     (b) => !b.username || b.id === editing?.barberId,
   )
 

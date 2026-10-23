@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -65,25 +66,52 @@ public class AvailabilityService {
     public Map<LocalDate, TreeMap<Instant, Integer>> freeStartsForDays(Barber barber, List<Barber> allBarbers,
             LocalDate from, int days) {
         List<Barber> barbers = barber == null ? allBarbers : List.of(barber);
-        Instant rangeStart = from.atStartOfDay(rules.timezone()).toInstant();
-        Instant rangeEnd = from.plusDays(days).atStartOfDay(rules.timezone()).toInstant();
-        Map<String, Set<Instant>> taken = new HashMap<>();
-        for (Booking b : bookings.findActiveOverlapping(barbers.stream().map(Barber::getId).toList(), rangeStart, rangeEnd)) {
-            taken.computeIfAbsent(b.getBarberId(), id -> new HashSet<>()).addAll(b.getSlots());
-        }
+        Map<String, List<Booking>> booked = activeBookings(barbers, from, days);
 
         Map<LocalDate, TreeMap<Instant, Integer>> result = new LinkedHashMap<>();
         for (int i = 0; i < days; i++) {
             LocalDate date = from.plusDays(i);
             TreeMap<Instant, Integer> free = new TreeMap<>();
             for (Barber b : barbers) {
-                for (Instant start : freeStarts(b, date, taken.getOrDefault(b.getId(), Set.of()))) {
+                for (Instant start : freeStarts(b, date, slotsOf(booked.get(b.getId())))) {
                     free.merge(start, 1, Integer::sum);
                 }
             }
             result.put(date, free);
         }
         return result;
+    }
+
+    /**
+     * The barbers free at {@code start}, least busy that day first (for "any barber").
+     * Loads that day's bookings for all of them with a single query.
+     */
+    public List<Barber> freeAt(List<Barber> barbers, Instant start) {
+        LocalDate date = start.atZone(rules.timezone()).toLocalDate();
+        Map<String, List<Booking>> booked = activeBookings(barbers, date, 1);
+        return barbers.stream()
+                .filter(b -> freeStarts(b, date, slotsOf(booked.get(b.getId()))).contains(start))
+                .sorted(Comparator.comparingInt(b -> booked.getOrDefault(b.getId(), List.of()).size()))
+                .toList();
+    }
+
+    /** Booked appointments of these barbers on {@code days} dates from {@code from}, by barber id (one query). */
+    private Map<String, List<Booking>> activeBookings(List<Barber> barbers, LocalDate from, int days) {
+        Instant rangeStart = from.atStartOfDay(rules.timezone()).toInstant();
+        Instant rangeEnd = from.plusDays(days).atStartOfDay(rules.timezone()).toInstant();
+        Map<String, List<Booking>> byBarber = new HashMap<>();
+        for (Booking b : bookings.findActiveOverlapping(barbers.stream().map(Barber::getId).toList(), rangeStart, rangeEnd)) {
+            byBarber.computeIfAbsent(b.getBarberId(), id -> new ArrayList<>()).add(b);
+        }
+        return byBarber;
+    }
+
+    private static Set<Instant> slotsOf(List<Booking> booked) {
+        Set<Instant> taken = new HashSet<>();
+        if (booked != null) {
+            booked.forEach(b -> taken.addAll(b.getSlots()));
+        }
+        return taken;
     }
 
     private List<Instant> freeStarts(Barber barber, LocalDate date, Set<Instant> taken) {
@@ -180,11 +208,7 @@ public class AvailabilityService {
     private Set<Instant> takenSlots(String barberId, LocalDate date) {
         Instant dayStart = date.atStartOfDay(rules.timezone()).toInstant();
         Instant dayEnd = date.plusDays(1).atStartOfDay(rules.timezone()).toInstant();
-        Set<Instant> taken = new HashSet<>();
-        for (Booking b : bookings.findByBarberIdAndStatusAndStartsAtLessThanAndEndsAtGreaterThan(
-                barberId, BookingStatus.BOOKED, dayEnd, dayStart)) {
-            taken.addAll(b.getSlots());
-        }
-        return taken;
+        return slotsOf(bookings.findByBarberIdAndStatusAndStartsAtLessThanAndEndsAtGreaterThan(
+                barberId, BookingStatus.BOOKED, dayEnd, dayStart));
     }
 }

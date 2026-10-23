@@ -28,7 +28,7 @@ import { ListToolbar, Pager } from "../components/ListControls"
 import { allDays, dayNames } from "../features/staff/staffUtils"
 import { ApiError, api } from "../lib/api"
 import { useViewerToken } from "../lib/customer"
-import { formatMoney, shop } from "../lib/data"
+import { formatMoney, shop, telHref } from "../lib/data"
 import { useListQuery, type Page } from "../lib/paging"
 import { useLoad } from "../lib/useLoad"
 import {
@@ -178,23 +178,6 @@ function StarPicker({ error }: { error?: string }) {
 
 export default function Home() {
   usePageTitle()
-  const servicesLoad = useLoad<Service[]>("/services")
-  const barbersLoad = useLoad<Barber[]>("/barbers")
-  const reviewsLoad = useLoad<{
-    averageRating: number
-    count: number
-    reviews: Review[]
-  }>("/reviews")
-  const services = servicesLoad.data || []
-  const barbers = barbersLoad.data || []
-  const reviewData = reviewsLoad.data
-  const loading = servicesLoad.loading || barbersLoad.loading || reviewsLoad.loading
-  const error = servicesLoad.error || barbersLoad.error || reviewsLoad.error
-  function retry() {
-    servicesLoad.reload()
-    barbersLoad.reload()
-    reviewsLoad.reload()
-  }
   // Signed in (customer or staff): the lists below can be searched, sorted and paged.
   // Guests see the plain lists (course rule: level 0 = read only).
   const viewer = useViewerToken()
@@ -204,7 +187,29 @@ export default function Home() {
   const barberSearch = useLoad<Page<Barber>>(viewer ? `/barbers/search?${barberList.query}` : null, viewer)
   const reviewList = useListQuery({ sort: "date,desc", size: 4, filters: { minRating: "" } })
   const reviewSearch = useLoad<Page<Review>>(viewer ? `/reviews/search?${reviewList.query}` : null, viewer)
-  const shownServices = viewer ? (serviceSearch.data?.items ?? services) : services
+  // The plain service list is only needed by guests; every visitor needs all barbers (hero, opening
+  // hours) and the review summary (average rating)
+  const servicesLoad = useLoad<Service[]>(viewer ? null : "/services")
+  const barbersLoad = useLoad<Barber[]>("/barbers")
+  const reviewsLoad = useLoad<{
+    averageRating: number
+    count: number
+    reviews: Review[]
+  }>("/reviews")
+  const barbers = barbersLoad.data || []
+  const reviewData = reviewsLoad.data
+  // Signed in, the services section waits for the first search answer instead of the plain list
+  const servicesWaiting = viewer ? !serviceSearch.data && !serviceSearch.error : servicesLoad.loading
+  const servicesError = viewer ? (serviceSearch.data ? "" : serviceSearch.error) : servicesLoad.error
+  const loading = servicesWaiting || barbersLoad.loading || reviewsLoad.loading
+  const error = servicesError || barbersLoad.error || reviewsLoad.error
+  function retry() {
+    if (viewer) serviceSearch.reload()
+    else servicesLoad.reload()
+    barbersLoad.reload()
+    reviewsLoad.reload()
+  }
+  const shownServices = (viewer ? serviceSearch.data?.items : servicesLoad.data) ?? []
   const shownBarbers = viewer ? (barberSearch.data?.items ?? barbers) : barbers
   const shownReviews = viewer ? (reviewSearch.data?.items ?? reviewData?.reviews) : reviewData?.reviews
   const reviewForm = useFormSubmit(
@@ -586,7 +591,7 @@ export default function Home() {
                 <Heading level={2}>Your next cut lives here.</Heading>
                 <p>{shop.address}</p>
                 <p>
-                  <a href={`tel:${shop.phone.replace(/\s/g, "")}`}>{shop.phone}</a>
+                  <a href={telHref(shop.phone)}>{shop.phone}</a>
                   <br />
                   <a href={`mailto:${shop.email}`}>{shop.email}</a>
                 </p>
