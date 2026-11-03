@@ -43,7 +43,7 @@ Every error is a JSON problem detail with a stable `code` the frontend can react
 | `CANCELLATION_CLOSED` | 409 | Less than 2 hours before the appointment |
 | `CONFLICT` | 409 | Clashes with current data, e.g. deactivating a barber with upcoming bookings, a username or email that is taken, or a booking someone else just changed |
 | `TOO_MANY_ATTEMPTS` | 429 | 5 wrong code/phone lookups from one visitor in 15 minutes; 10 failed sign-ins from one visitor in 15 minutes; or 5 wrong passwords for one username in 5 minutes |
-| `TOO_MANY_SUBMISSIONS` | 429 | More than 3 reviews, 5 messages or 5 new accounts per visitor per hour |
+| `TOO_MANY_SUBMISSIONS` | 429 | More than 3 reviews, 5 messages, 10 bookings or 5 new accounts per visitor per hour |
 | `INVALID_LOGIN` | 401 | Wrong username / email or password |
 | `UNAUTHORIZED` | 401 | Missing, expired or invalid token |
 | `FORBIDDEN` | 403 | Signed in, but not allowed (e.g. a barber on an admin page, or a deactivated barber) |
@@ -61,7 +61,7 @@ The same list lives in `server/.../error/ErrorCode.java` and `client/src/lib/typ
 | `GET /barbers/search` *(signed in)* | *page* + `day` (works that weekday, e.g. `SATURDAY`); `q` = name, handle, specialty, bio; sort `order`, `name` | `Page<Barber>` |
 | `GET /barbers/{id}` | | `Barber` |
 | `GET /availability` | `?serviceId&barberId` (leave `barberId` out for first available) `&from&days` (1–31, default 7) | `{ serviceId, barberId \| null, days: [{ date, slots: [{ time, startsAt, freeBarbers }] }] }` |
-| `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given). Signed in as a customer (token)? It also goes to My bookings (a token that no longer works is ignored here: it becomes a guest booking) |
+| `POST /bookings` | `{ serviceId, barberId \| null, date, time, customerName, phone, email \| null, notes \| null }` | `201 Booking` (an email is sent if `email` is given). `429 TOO_MANY_SUBMISSIONS` after 10 bookings from one visitor in an hour (only bookings that went through count). Signed in as a customer (token)? It also goes to My bookings (a token that no longer works is ignored here: it becomes a guest booking) |
 | `POST /bookings/lookup` | `{ code, phone }` | `Booking` |
 | `POST /bookings/cancel` | `{ code, phone }` | `Booking` |
 | `GET /reviews` | | `{ averageRating, count, reviews: Review[] }` (approved only) |
@@ -98,7 +98,7 @@ type Booking = {
 | `POST /auth/register` | `{ name, phone, email, password (8+) }` | `201`, same as sign in (the new customer is signed in). `409 CONFLICT` if the email already has an account |
 | `GET /auth/me` | | `{ username, role, barberId, name }` |
 
-Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/**` and `/account/**` call. It is valid for 12 hours. Usernames and emails are not case-sensitive. One visitor can create 5 accounts per hour (`429 TOO_MANY_SUBMISSIONS`). A token stops working as soon as its login is deleted or blocked, or its password is reset. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
+Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/**` and `/account/**` call. It is valid for 12 hours. Usernames and emails are not case-sensitive. One visitor can create 5 accounts per hour (`429 TOO_MANY_SUBMISSIONS`). A token stops working as soon as its login is deleted or blocked, its password is reset, or its role or barber changes; a new account that reuses a deleted account's email never inherits the old tokens. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
 
 ## Customer account (`/account/**`, role USER)
 
@@ -153,7 +153,7 @@ type StaffBooking = {
 | `PUT /admin/barbers/{id}` | same, plus optional `active` (`false` deactivates them and blocks their login; `409` while they have upcoming bookings) | `AdminBarber` |
 | `PATCH /admin/barbers/{id}` | `{ active }`: (de)activates them, hours stay as they are (`409` while they have upcoming bookings) | `AdminBarber` |
 | `DELETE /admin/barbers/{id}` | | `204`: deletes the barber and their login. Only for barbers without any bookings (`409` otherwise: deactivate them instead) |
-| `POST /admin/barbers/{id}/login` | `{ username (3–30 of a-z 0-9 . _ -), password (8+) }` | `201 { username }`: creates or resets their one login |
+| `POST /admin/barbers/{id}/login` | `{ username (3–30 of a-z 0-9 . _ -), password (8+) }` | `201 { username }`: creates or resets their one login (signs out the old sessions; a login blocked under *Users & rights* stays blocked) |
 | `GET /admin/reviews` | *page* + `status=pending\|approved` (all if left out), `minRating`; `q` = name, text; sort `date`, `rating`, `name` | `Page<AdminReview>`, newest first |
 | `PATCH /admin/reviews/{id}` | `{ approved }` | `AdminReview` |
 | `PUT /admin/reviews/{id}` | `{ name, rating, text, approved }` | `AdminReview` |
@@ -173,6 +173,7 @@ type AdminBarber = Barber & {
   sortOrder: number; active: boolean; username: string | null
   conflicts: StaffBooking[]  // upcoming bookings outside their hours
 }
+type BarberOption = { id: string; name: string; active: boolean; username: string | null }
 type AdminReview = Review & { approved: boolean }
 type AdminUser = {
   id: string; username: string; role: "USER" | "BARBER" | "ADMIN"; active: boolean
@@ -182,7 +183,7 @@ type AdminUser = {
 }
 type Message = {
   id: string; name: string; contact: string; text: string; read: boolean; createdAt: string
-  senderMessageNumber: number   // 1st, 2nd, … message from this email / phone
+  senderMessageNumber: number   // 1st, 2nd, … message from this email / phone (any phone format, any email case)
   readAt: string | null
 }
 type Stats = {

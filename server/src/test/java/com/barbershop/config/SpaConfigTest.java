@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,15 @@ class SpaConfigTest extends ApiTest {
     void missingFilesAndUnknownApiAddressesStay404() throws Exception {
         mvc.perform(get("/assets/missing.js")).andExpect(status().isNotFound());
         mvc.perform(get("/api/no-such-endpoint")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void pagesAndApiAnswersCarryTheContentSecurityPolicy() throws Exception {
+        mvc.perform(get("/book/time"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        mvc.perform(get("/api/services"))
+                .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")));
     }
 
     @Test

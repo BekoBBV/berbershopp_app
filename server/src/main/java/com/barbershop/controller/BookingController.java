@@ -16,6 +16,7 @@ import com.barbershop.dto.BookingDto;
 import com.barbershop.dto.BookingLookupRequest;
 import com.barbershop.dto.CreateBookingRequest;
 import com.barbershop.service.BookingService;
+import com.barbershop.service.SubmissionLimiter;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,10 +31,12 @@ public class BookingController {
     private final BookingService bookingService;
     private final JwtDecoder jwtDecoder;
     private final BearerTokenResolver bearer = new DefaultBearerTokenResolver();
+    private final SubmissionLimiter limiter;
 
-    public BookingController(BookingService bookingService, JwtDecoder jwtDecoder) {
+    public BookingController(BookingService bookingService, JwtDecoder jwtDecoder, SubmissionLimiter limiter) {
         this.bookingService = bookingService;
         this.jwtDecoder = jwtDecoder;
+        this.limiter = limiter;
     }
 
     @PostMapping
@@ -43,7 +46,10 @@ public class BookingController {
                     + "Signed in as a customer (Bearer token)? The booking is also added to My bookings; "
                     + "a sign-in that no longer works books as a guest.")
     public BookingDto create(@Valid @RequestBody CreateBookingRequest request, HttpServletRequest http) {
-        return bookingService.create(request, customerId(http));
+        limiter.checkBooking(http.getRemoteAddr());
+        BookingDto booking = bookingService.create(request, customerId(http));
+        limiter.recordBooking(http.getRemoteAddr());
+        return booking;
     }
 
     /**

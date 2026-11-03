@@ -31,7 +31,7 @@ Customers book online as a guest or with their own account; barbers and the owne
 **Staff** (sign in at `/staff/login`)
 - **Barbers** see their own bookings with the customer's contact details, mark them *Done* / *No-show* once they have started (finished ones show *Awaiting status*), cancel at any time (the customer gets an email), and set their weekly hours and one-off days off
 - **Admin** sees every booking, weekly stats (bookings, no-shows, revenue from completed appointments, busiest barber), and manages services (add, edit, hide / show, delete — refused while they have upcoming bookings), barbers (add, edit, deactivate — refused while they still have upcoming bookings, delete — only if they never had a booking), barber logins, bookings (correct customer details, delete), reviews (approve / hide / edit / delete) and contact messages (read / unread / delete)
-- **Users & rights** (`/admin/users`): every login with its role — guest (no login), customer, barber, admin — searchable by name, email or phone. The admin adds logins, changes roles, blocks / unblocks, sets new passwords and deletes logins; a role or password change signs that person out. The admin can't lock themselves out and there is always one active admin left
+- **Users & rights** (`/admin/users`): every login with its role — guest (no login), customer, barber, admin — searchable by name, email or phone. The admin adds logins, changes roles, blocks / unblocks, sets new passwords and deletes logins; a change of role, barber or password signs that person out at once. The admin can't lock themselves out and there is always one active admin left
 - Logins last 12 hours. 5 wrong passwords block a username for 5 minutes, and 10 failed sign-ins block a visitor for 15 minutes
 - Working hours start on the full hour, so bookings always line up with them; available times never overlap a booking
 - Changing hours never cancels bookings: upcoming bookings outside the new hours are listed as a warning until they are handled
@@ -48,10 +48,10 @@ Customers book online as a guest or with their own account; barbers and the owne
 - Every appointment is one 60-minute slot; every barber offers every service
 - Bookable from 1 hour ahead up to 30 days ahead, within each barber's working hours
 - No double booking — guaranteed by a unique database index, even for simultaneous clicks
-- Max 2 upcoming bookings per phone number; 5 wrong code/phone attempts → 15-minute block
-- Spam protection: max 3 reviews and 5 contact messages per visitor per hour
+- Max 2 upcoming bookings per phone number, and per customer account whatever phone numbers it uses (also when several bookings arrive at the same moment); 5 wrong code/phone attempts → 15-minute block
+- Spam protection: max 3 reviews, 5 contact messages and 10 bookings per visitor per hour
+- Visitors are told apart by IP address; a forwarded IP is only believed from this computer (the dev proxy), so nobody on the same network can fake one to dodge the limits. Every page also carries a Content-Security-Policy, so the browser runs only the site's own scripts
 - Privacy: customer name, phone, email and notes are wiped from bookings 24 h after the appointment; contact messages are deleted after 90 days. Bookings made with an account stay in that customer's My bookings (their own history) until they delete the account (*Account settings* on My bookings), which removes their name, email, phone and password
-- Max 2 upcoming bookings per customer account as well, whatever phone numbers it uses
 
 ## Tech stack
 
@@ -94,8 +94,8 @@ In development Vite serves the site on port 5173 and forwards `/api` to Spring B
 |---|---|---|
 | `services` | name, description, price, card label/colour, order, active | |
 | `barbers` | profile, accent colour, weekly hours, date exceptions (days off), active | |
-| `bookings` | code, service + price at booking time, barber, start/end, status, customer details (wiped after 24 h), reminder sent | → `services`, `barbers` |
-| `users` | staff logins: username, BCrypt password hash, role (ADMIN / BARBER), active | → `barbers` (one login per barber) |
+| `bookings` | code, service + price at booking time, barber, start/end, status, customer details (wiped after 24 h), reminder sent | → `services`, `barbers`, `users` (when booked with an account) |
+| `users` | every login: username (customers: their email), BCrypt password hash, role (ADMIN / BARBER / USER), active, customer name / email / phone, sign-in stats | → `barbers` (one login per barber) |
 | `reviews` | name, 1–5 stars, text, approved, date | |
 | `messages` | contact form: name, email or phone, text, read, date (deleted after 90 days) | |
 
@@ -181,7 +181,7 @@ Open **http://localhost:8080**. Maven copies `client/dist` into the server on ev
 
 ### Production mode
 
-Start with the `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) to turn off Swagger and the demo logins. Settings then come from environment variables instead of `secrets.properties`: `MONGODB_URI`, `APP_JWT_SECRET` (required, 32+ characters), `APP_ADMIN_PASSWORD`, `APP_SHOP_WEBSITE_URL` and optionally `SPRING_MAIL_*`. A password reset by the admin signs that person out everywhere at once. See `server/src/main/resources/application-prod.properties`. Behind a hosting proxy, also set `server.tomcat.remoteip.trusted-proxies` (see `application.properties`).
+Start with the `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) to turn off Swagger and the demo logins. Settings then come from environment variables instead of `secrets.properties`: `MONGODB_URI`, `APP_JWT_SECRET` (required, 32+ characters), `APP_ADMIN_PASSWORD`, `APP_SHOP_WEBSITE_URL` and optionally `SPRING_MAIL_*`. A password reset by the admin signs that person out everywhere at once. See `server/src/main/resources/application-prod.properties`. Behind a hosting proxy (e.g. Cloudflare), also set `server.tomcat.remoteip.trusted-proxies` to its addresses (see `application.properties`), otherwise every visitor looks like the proxy and they all share one set of limits.
 
 ### Reset the demo data
 
@@ -203,7 +203,7 @@ cd server
 
 Stop a running `spring-boot:run` first: the test build replaces the class files, and the dev server's automatic restart can catch them half-built (it then answers every request with 401 until restarted).
 
-The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone limit, lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), paging / sorting / search on every list (who may search, filters, sort order, bad parameters), users & rights (every kind of login, role changes signing people out, blocking, password resets, the admin can't lock themselves out), create / read / update / delete on every collection with its guards, the website's field limits matching the server's (`LimitsSyncTest`), status changes, working hours, the admin catalog (deactivation guard, logins), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
+150 server tests and 20 website tests, all green. The backend unit and integration tests cover availability, double booking (including the database index), the booking window, phone formats, the per-phone and per-account limits (also for simultaneous bookings), lookup throttling, the cancellation cutoff, emails and reminders, the privacy clean-up jobs, staff login and roles (token expiry, lockout, barbers limited to their own bookings), customer accounts (sign-up, one account per email, My bookings, cancelling only your own bookings, sign-up limit), paging / sorting / search on every list (who may search, filters, sort order, bad parameters), users & rights (every kind of login, role and barber changes signing people out, blocking, password resets, the admin can't lock themselves out, a re-used email never inheriting old sign-ins), create / read / update / delete on every collection with its guards, the website's field limits matching the server's (`LimitsSyncTest`), status changes, working hours, the admin catalog (deactivation guard, the active switch keeping a barber's hours, logins staying blocked after a reset, the barber picker list), stats and moderation. Integration tests use a separate `barbershop_test` database on the same cluster, so they need the same `secrets.properties`, and they run with a fixed clock.
 
 The frontend has unit tests for the form checks and date helpers:
 

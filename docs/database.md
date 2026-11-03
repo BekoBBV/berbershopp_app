@@ -93,10 +93,11 @@ The `_id` (ObjectId) of every document is not counted below.
 | `text` | String | yes | max 1000 |
 | `read` | Boolean | yes | |
 | `readAt` | DateTime | | when the admin marked it read |
+| `senderKey` | String | yes | the contact in one form (phone as +359…, email in lower case), to count messages per sender |
 | `senderMessageNumber` | Integer | yes | 1st, 2nd, … message from this contact |
 | `createdAt` | DateTime | yes | deleted automatically after 90 days |
 
-7 fields · 4 types (String, Boolean, DateTime, Integer)
+8 fields · 4 types (String, Boolean, DateTime, Integer)
 
 ## users
 
@@ -108,7 +109,7 @@ The `_id` (ObjectId) of every document is not counted below.
 | `active` | Boolean | yes | false = blocked |
 | `barberId` | String | barbers | → barbers, unique |
 | `name`, `email`, `phone` | String | customers | max 60 / 120 / 30 |
-| `createdAt`, `lastLoginAt`, `passwordChangedAt` | DateTime | | tokens issued before `passwordChangedAt` stop working |
+| `createdAt`, `lastLoginAt`, `passwordChangedAt` | DateTime | | tokens issued before `passwordChangedAt` stop working (so do tokens whose role or barber no longer matches) |
 | `loginCount` | Integer | yes | how many times this login signed in |
 
 13 fields · 5 types (String, Enum, Boolean, DateTime, Integer)
