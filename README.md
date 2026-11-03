@@ -234,7 +234,7 @@ docs/api.md             the API reference (every endpoint, type and error code)
 docs/database.md        the collections, their fields and rules
 start.bat               Windows: build the site, start the app, open the browser
 reset-demo.bat          Windows: the same with fresh demo data
-Dockerfile, render.yaml  hosting: one image with site + server, and the Render setup
+Dockerfile, render.yaml hosting: one image with site + server, and the Render setup
 ```
 
 ## Credits
