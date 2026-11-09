@@ -47,31 +47,31 @@ const initials = (name: string) =>
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
-// Photos from Unsplash (free to use under the Unsplash License), stored locally so the site works offline
+// Photos from Unsplash (Unsplash License) and one by the project author, stored locally so the site works offline
 const gallery = [
   [
     "/gallery/shop-1.jpg",
     "Fresh haircut in the shop",
   ],
   [
-    "/gallery/shop-2.jpg",
-    "Barber shaping a client’s hair",
+    "/gallery/cut-1.jpg",
+    "Scissors over comb on top of a skin fade",
   ],
   [
-    "/gallery/shop-3.jpg",
-    "Detail work in the barber chair",
+    "/gallery/cut-2.jpg",
+    "Curly mullet with a low taper",
   ],
   [
-    "/gallery/shop-4.jpg",
-    "Finished cut",
+    "/gallery/cut-3.jpg",
+    "Razor line-up above a fade",
   ],
   [
-    "/gallery/shop-5.jpg",
-    "Fade Street chair and mirror",
+    "/gallery/cut-4.jpg",
+    "Beard trim with scissors",
   ],
   [
-    "/gallery/shop-6.jpg",
-    "Classic barber chair",
+    "/gallery/cut-5.jpg",
+    "Clippers and guards laid out on the counter",
   ],
 ]
 const dayOrder = [
@@ -602,8 +602,8 @@ export default function Home() {
               <div className="visit-panel">
                 <div className="shop-fs-art">
                   <img
-                    src="/fade-street-graffiti-logo.webp"
-                    alt="Fade Street Barbershop graffiti logo"
+                    src="/fade-street-storefront.jpg"
+                    alt="The Fade Street Barbershop storefront, with the graffiti logo painted on the wall"
                   />
                 </div>
                 <div className="visit-panel-copy">

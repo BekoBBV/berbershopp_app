@@ -238,5 +238,5 @@ Dockerfile, render.yaml hosting: one image with site + server, and the Render se
 ```
 
 ## Credits
-- Gallery photos from [Unsplash](https://unsplash.com) (Unsplash License), stored in `client/public/gallery/`
+- Gallery photos from [Unsplash](https://unsplash.com) (Unsplash License) and one by the project author, stored in `client/public/gallery/`; the storefront image is the project author's own
 - Fonts: Inter and Oswald (SIL Open Font License), bundled via Fontsource
