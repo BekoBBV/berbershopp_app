@@ -178,18 +178,15 @@ function StarPicker({ error }: { error?: string }) {
 
 export default function Home() {
   usePageTitle()
-  // Signed in (customer or staff): the lists below can be searched, sorted and paged.
-  // Guests see the plain lists (course rule: level 0 = read only).
+  // Signed in (customer or staff): the barbers and reviews below can be searched, sorted and paged.
+  // Guests see the plain lists (course rule: level 0 = read only). Services are a short menu: always the plain list.
   const viewer = useViewerToken()
-  const serviceList = useListQuery({ sort: "order,asc", size: 6, filters: { minPrice: "", maxPrice: "" } })
-  const serviceSearch = useLoad<Page<Service>>(viewer ? `/services/search?${serviceList.query}` : null, viewer)
   const barberList = useListQuery({ sort: "order,asc", size: 6, filters: { day: "" } })
   const barberSearch = useLoad<Page<Barber>>(viewer ? `/barbers/search?${barberList.query}` : null, viewer)
   const reviewList = useListQuery({ sort: "date,desc", size: 4, filters: { minRating: "" } })
   const reviewSearch = useLoad<Page<Review>>(viewer ? `/reviews/search?${reviewList.query}` : null, viewer)
-  // The plain service list is only needed by guests; every visitor needs all barbers (hero, opening
-  // hours) and the review summary (average rating)
-  const servicesLoad = useLoad<Service[]>(viewer ? null : "/services")
+  // Every visitor needs all barbers (hero, opening hours) and the review summary (average rating)
+  const servicesLoad = useLoad<Service[]>("/services")
   const barbersLoad = useLoad<Barber[]>("/barbers")
   const reviewsLoad = useLoad<{
     averageRating: number
@@ -198,18 +195,14 @@ export default function Home() {
   }>("/reviews")
   const barbers = barbersLoad.data || []
   const reviewData = reviewsLoad.data
-  // Signed in, the services section waits for the first search answer instead of the plain list
-  const servicesWaiting = viewer ? !serviceSearch.data && !serviceSearch.error : servicesLoad.loading
-  const servicesError = viewer ? (serviceSearch.data ? "" : serviceSearch.error) : servicesLoad.error
-  const loading = servicesWaiting || barbersLoad.loading || reviewsLoad.loading
-  const error = servicesError || barbersLoad.error || reviewsLoad.error
+  const loading = servicesLoad.loading || barbersLoad.loading || reviewsLoad.loading
+  const error = servicesLoad.error || barbersLoad.error || reviewsLoad.error
   function retry() {
-    if (viewer) serviceSearch.reload()
-    else servicesLoad.reload()
+    servicesLoad.reload()
     barbersLoad.reload()
     reviewsLoad.reload()
   }
-  const shownServices = (viewer ? serviceSearch.data?.items : servicesLoad.data) ?? []
+  const services = servicesLoad.data ?? []
   const shownBarbers = viewer ? (barberSearch.data?.items ?? barbers) : barbers
   const shownReviews = viewer ? (reviewSearch.data?.items ?? reviewData?.reviews) : reviewData?.reviews
   const reviewForm = useFormSubmit(
@@ -325,37 +318,9 @@ export default function Home() {
                   the details dialed in.
                 </p>
               </div>
-              {viewer ? (
-                <ListToolbar
-                  list={serviceList}
-                  searchLabel="Search cuts"
-                  placeholder="Fade, beard…"
-                  sorts={[
-                    ["order,asc", "Menu order"],
-                    ["price,asc", "Price: low to high"],
-                    ["price,desc", "Price: high to low"],
-                    ["name,asc", "Name A–Z"],
-                  ]}
-                >
-                  <Input
-                    label="Min price €"
-                    type="number"
-                    min={0}
-                    value={serviceList.filters.minPrice}
-                    onChange={(e) => serviceList.setFilter("minPrice", e.target.value)}
-                  />
-                  <Input
-                    label="Max price €"
-                    type="number"
-                    min={0}
-                    value={serviceList.filters.maxPrice}
-                    onChange={(e) => serviceList.setFilter("maxPrice", e.target.value)}
-                  />
-                </ListToolbar>
-              ) : null}
-              {shownServices.length ? (
+              {services.length ? (
                 <div className="service-grid">
-                  {shownServices.map((service) => (
+                  {services.map((service) => (
                     <MiniDisc
                       key={service.id}
                       className={`palette-${service.palette}`}
@@ -378,10 +343,9 @@ export default function Home() {
               ) : (
                 <div className="empty-state">
                   <Heading level={3}>No cuts on the list.</Heading>
-                  <p>{viewer ? "Nothing matches this search." : "Please check back soon."}</p>
+                  <p>Please check back soon.</p>
                 </div>
               )}
-              {viewer ? <Pager data={serviceSearch.data} list={serviceList} noun="cut" /> : null}
             </div>
           </section>
           <section className="section barber-section" id="barbers">
