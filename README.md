@@ -12,7 +12,13 @@ Customers book online as a guest or with their own account; barbers and the owne
 | ![Barber dashboard](docs/screenshots/barber-dashboard.png) | ![Admin overview](docs/screenshots/admin-overview.png) |
 
 <details>
-<summary>More screenshots: phone, staff sign-in, all bookings</summary>
+<summary>More screenshots: services, gallery, shop hours, phone, staff sign-in, all bookings</summary>
+
+![Services: each card's scissors spin on hover](docs/screenshots/home-services.png)
+
+![Gallery of haircuts](docs/screenshots/home-gallery.jpg)
+
+![The storefront and shop hours](docs/screenshots/home-visit.jpg)
 
 <img src="docs/screenshots/home-mobile.png" alt="Home page on a phone" width="260"> <img src="docs/screenshots/staff-login.png" alt="Staff sign-in" width="560">
 
