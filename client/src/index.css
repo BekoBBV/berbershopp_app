@@ -368,7 +368,9 @@ p { color: #b9bbb5; line-height: 1.65; }
 /* Time inputs share the row evenly and never clip their text (12-hour "08:00 PM" is wider) */
 .hours-row > div input[type="time"], .exception-times input[type="time"] { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 10px; }
 .hours-row input[type="time"]::-webkit-calendar-picker-indicator, .exception-times input[type="time"]::-webkit-calendar-picker-indicator { margin-left: 2px; }
-@media (max-width: 900px) { .hours-row > div input[type="time"], .exception-times input[type="time"] { font-size: 14px; padding-inline: 8px; } }
+@media (max-width: 900px) { .hours-row > div input[type="time"], .exception-times input[type="time"] { padding-inline: 8px; } }
+/* Typed text is 16px everywhere: readable, and iPhone Safari zooms into any field under 16px */
+input, select, textarea { font-size: 16px; }
 
 /* Skip link: hidden until it gets keyboard focus */
 .skip-link { position: fixed; top: 10px; left: 10px; z-index: 100; padding: 10px 16px; background: var(--paper); color: var(--ink); font-weight: 700; transform: translateY(-160%); transition: transform .15s ease; }
