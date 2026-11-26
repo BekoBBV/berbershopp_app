@@ -543,7 +543,7 @@ export default function Home() {
               <Heading level={2}>Fade Street frames.</Heading>
               <div className="gallery-grid">
                 {gallery.map(([src, alt]) => (
-                  <img key={src} src={src} alt={alt} loading="lazy" />
+                  <img key={src} src={src} alt={alt} loading="lazy" decoding="async" />
                 ))}
               </div>
             </div>
@@ -567,6 +567,8 @@ export default function Home() {
                 <div className="shop-fs-art">
                   <img
                     src="/fade-street-storefront.jpg"
+                    loading="lazy"
+                    decoding="async"
                     alt="The Fade Street Barbershop storefront, with the graffiti logo painted on the wall"
                   />
                 </div>

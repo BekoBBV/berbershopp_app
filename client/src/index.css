@@ -92,7 +92,9 @@ p { color: #b9bbb5; line-height: 1.65; }
 .hero-meta span { display: flex; align-items: center; gap: 8px; }
 .hero-meta svg { width: 16px; }
 .hero-art { height: 620px; position: relative; }
-.hero-disc { position: absolute; filter: drop-shadow(0 20px 35px rgba(0,0,0,.6)); }
+.hero-disc { position: absolute; }
+/* The hero discs' shadow as a box-shadow on the round disc: the same look as a drop-shadow filter, much cheaper to paint while scrolling on phones */
+.hero-disc .spray-disc { box-shadow: inset 0 0 0 4px var(--accent), inset 0 0 0 9px #111, inset 0 0 0 11px #767b77, inset 0 0 32px #000, 0 20px 35px rgba(0,0,0,.6); }
 .hero-disc-1 { top: 12%; left: 32%; transform: rotate(-7deg); }
 .hero-disc-2 { top: 33%; left: 4%; transform: scale(.75); }
 .hero-disc-3 { top: 48%; right: 5%; transform: scale(.9) rotate(8deg); }
