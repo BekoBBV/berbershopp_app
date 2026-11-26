@@ -1,4 +1,5 @@
 import { createBrowserRouter } from "react-router"
+import { RootLayout } from "./RootLayout"
 import Home from "../pages/Home"
 import { StaffLogin } from "../pages/staff/StaffLogin"
 import { AdminGuard, BarberGuard } from "../pages/staff/StaffLayout"
@@ -20,6 +21,9 @@ import { AccountRegister, AccountSignIn, MyBookings } from "../pages/Account"
 import { NotFound } from "../pages/NotFound"
 
 export const router = createBrowserRouter([
+  {
+  Component: RootLayout,
+  children: [
   { path: "/", Component: Home },
   { path: "/book/service", Component: ServiceStep },
   { path: "/book/barber", Component: BarberStep },
@@ -54,4 +58,6 @@ export const router = createBrowserRouter([
     ],
   },
   { path: "*", Component: NotFound },
+  ],
+  },
 ])
