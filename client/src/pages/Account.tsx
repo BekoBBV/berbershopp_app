@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { ArrowRight, LogOut, Scissors } from "lucide-react"
 import { Navigate, useLocation, useNavigate } from "react-router"
-import { SiteFooter, SiteHeader, SprayDisc } from "../components/brand"
+import { SiteFooter, SiteHeader } from "../components/brand"
+import { BarberTools } from "../components/BarberTools"
 import { ListToolbar, Pager } from "../components/ListControls"
 import {
   AppLink,
@@ -13,7 +14,7 @@ import {
   StatusBadge,
 } from "../components/ui"
 import { Feedback } from "../features/staff/StaffUi"
-import { accents, formatDay, useNow } from "../features/staff/staffUtils"
+import { formatDay, useNow } from "../features/staff/staffUtils"
 import { ApiError, api } from "../lib/api"
 import { setCustomer, useCustomer } from "../lib/customer"
 import { formatMoney, shop, telHref } from "../lib/data"
@@ -35,7 +36,7 @@ function useBackTo() {
   return state?.back?.startsWith("/") ? state.back : "/account"
 }
 
-/** The sign-in / sign-up frame: spray-can art on the left, the form on the right. */
+/** The sign-in / sign-up frame: the barber tools on the left, the form on the right. */
 function AccountFrame({
   tag,
   title,
@@ -57,9 +58,7 @@ function AccountFrame({
           <br />
           <span>{tag[1]}</span>
         </div>
-        {accents.map((accent) => (
-          <SprayDisc key={accent} accent={accent} />
-        ))}
+        <BarberTools />
       </div>
       <section className="login-panel">
         <AppLink to="/" className="brand">
@@ -227,7 +226,7 @@ export function AccountRegister() {
     <AccountFrame
       tag={["FRESH", "FACES"]}
       title="Join the crew."
-      intro="One account for all your bookings. We only use your phone for booking reminders."
+      intro="One account for all your bookings. We only use your details for your bookings."
       note={
         <>
           Already have an account?{" "}

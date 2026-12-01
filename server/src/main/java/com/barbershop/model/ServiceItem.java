@@ -18,7 +18,7 @@ public class ServiceItem {
     private String name;
     private String description;
     private BigDecimal price;
-    /** Card label shown on the MiniDisc, e.g. "MD 01". */
+    /** Short code from the first card design (e.g. "MD 01"). No longer shown on the site; kept so stored data stays valid. */
     private String label;
     /** Key of the frontend colour palette for this service, e.g. "blue" or "sunset". */
     private String palette;

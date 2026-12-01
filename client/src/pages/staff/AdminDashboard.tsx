@@ -106,7 +106,7 @@ export function AdminBookings() {
     <div className="dashboard-content">
       <div className="dashboard-heading">
         <div>
-          <Eyebrow>Full rotation</Eyebrow>
+          <Eyebrow>Every booking</Eyebrow>
           <Heading level={1}>All bookings.</Heading>
         </div>
       </div>

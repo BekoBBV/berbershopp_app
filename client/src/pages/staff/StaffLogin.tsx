@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from "react"
 import { Scissors } from "lucide-react"
 import { useLocation, useNavigate } from "react-router"
-import { SprayDisc } from "../../components/brand"
+import { BarberTools } from "../../components/BarberTools"
 import { AppLink, Button, Eyebrow, Heading, Input } from "../../components/ui"
 import { api, saveSession } from "../../lib/api"
 import { limits } from "../../lib/limits"
 import { errorText } from "../../lib/useLoad"
 import type { LoginResponse } from "../../lib/types"
-import { accents } from "../../features/staff/staffUtils"
 import { Feedback } from "../../features/staff/StaffUi"
 import { usePageTitle } from "../../lib/usePageTitle"
 
@@ -52,16 +51,14 @@ export function StaffLogin() {
           <br />
           <span>ONLY</span>
         </div>
-        {accents.map((accent) => (
-          <SprayDisc key={accent} accent={accent} />
-        ))}
+        <BarberTools />
       </div>
       <section className="login-panel">
         <AppLink to="/" className="brand">
           <Scissors /> FADE <span>STREET</span>
         </AppLink>
         <div>
-          <Eyebrow>Staff deck</Eyebrow>
+          <Eyebrow>Staff sign-in</Eyebrow>
           <Heading level={1}>Back in the chair.</Heading>
           <p>
             Barbers see their own appointments and hours. The shop owner signs

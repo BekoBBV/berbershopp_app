@@ -10,10 +10,10 @@ import {
 } from "lucide-react"
 import {
   GraffitiBackdrop,
-  MiniDisc,
+  ServiceTicket,
   SiteFooter,
   SiteHeader,
-  SprayDisc,
+  BarberBadge,
 } from "../components/brand"
 import {
   AppLink,
@@ -24,6 +24,7 @@ import {
   Select,
   Textarea,
 } from "../components/ui"
+import { BarberTools } from "../components/BarberTools"
 import { ListToolbar, Pager } from "../components/ListControls"
 import { allDays, dayNames } from "../features/staff/staffUtils"
 import { ApiError, api } from "../lib/api"
@@ -240,7 +241,7 @@ export default function Home() {
         <SiteHeader />
         <div className="hero-grid wrap">
           <div className="hero-copy">
-            <Eyebrow>Plovdiv cuts, remixed</Eyebrow>
+            <Eyebrow>Barbershop in Kapana, Plovdiv</Eyebrow>
             <Heading level={1}>
               Sharp cuts.
               <br />
@@ -260,30 +261,22 @@ export default function Home() {
             </div>
             <div className="hero-meta">
               <span>
-                <MapPin /> Plovdiv, BG
+                {/* The street only: the line above the heading already says Kapana, Plovdiv */}
+                <MapPin /> {shop.address.split(",")[0]}
               </span>
               <span>
                 <Clock3 /> Open Tue–Sun
               </span>
             </div>
           </div>
-          <div
-            className="hero-art"
-            aria-label="Abstract spray can cap collection"
-          >
-            {barbers.map((barber, index) => (
-              <div
-                className={`hero-disc hero-disc-${index + 1}`}
-                key={barber.id}
-              >
-                <SprayDisc accent={barber.accent} size="lg" />
-              </div>
-            ))}
-            <span className="hero-sticker">
-              WALK IN
-              <br />
-              STAND OUT
-            </span>
+          <div className="hero-art">
+            <BarberTools>
+              <span className="hero-sticker">
+                WALK IN
+                <br />
+                STAND OUT
+              </span>
+            </BarberTools>
           </div>
         </div>
       </section>
@@ -298,7 +291,7 @@ export default function Home() {
       {error ? (
         <section className="section">
           <div className="error-panel">
-            <Heading level={3}>The signal dropped.</Heading>
+            <Heading level={3}>The shop didn’t load.</Heading>
             <p>{error}</p>
             <Button onClick={retry}>Try again</Button>
           </div>
@@ -310,21 +303,21 @@ export default function Home() {
             <div className="wrap">
               <div className="section-heading">
                 <div>
-                  <Eyebrow>Pick your track</Eyebrow>
+                  <Eyebrow>Services and prices</Eyebrow>
                   <Heading level={2}>The cut list</Heading>
                 </div>
                 <p>
-                  Every service starts with a real consultation and ends with
-                  the details dialed in.
+                  Every cut starts with a quick chat about what you want. Every
+                  service is one hour in the chair.
                 </p>
               </div>
               {services.length ? (
                 <div className="service-grid">
                   {services.map((service) => (
-                    <MiniDisc
+                    <ServiceTicket
                       key={service.id}
                       className={`palette-${service.palette}`}
-                      label={service.label}
+                      price={formatMoney(service.price)}
                     >
                       <div className="disc-window">
                         <span />
@@ -332,12 +325,8 @@ export default function Home() {
                       <div className="disc-copy">
                         <Heading level={3}>{service.name}</Heading>
                         <p>{service.description}</p>
-                        <div>
-                          <span>One-hour slot</span>
-                          <strong>{formatMoney(service.price)}</strong>
-                        </div>
                       </div>
-                    </MiniDisc>
+                    </ServiceTicket>
                   ))}
                 </div>
               ) : (
@@ -352,7 +341,7 @@ export default function Home() {
             <div className="wrap">
               <div className="section-heading">
                 <div>
-                  <Eyebrow>Six chairs, one frequency</Eyebrow>
+                  <Eyebrow>Six chairs, six styles</Eyebrow>
                   <Heading level={2}>Meet the crew</Heading>
                 </div>
                 <p>
@@ -396,7 +385,7 @@ export default function Home() {
                     className={`barber-card accent-${barber.accent}`}
                     key={barber.id}
                   >
-                    <SprayDisc
+                    <BarberBadge
                       accent={barber.accent}
                       initials={initials(barber.name)}
                       size="lg"
@@ -452,7 +441,7 @@ export default function Home() {
                 <Heading level={2}>
                   {reviewData?.averageRating.toFixed(1)} / 5
                 </Heading>
-                <p>{reviewData?.count} approved reviews</p>
+                <p>Based on {reviewData?.count} reviews</p>
                 {viewer ? (
                   <ListToolbar
                     list={reviewList}

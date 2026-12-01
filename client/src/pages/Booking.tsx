@@ -8,8 +8,8 @@ import {
   Copy,
   KeyRound,
   MapPin,
+  Scissors,
   ShieldCheck,
-  SprayCan,
 } from "lucide-react"
 import {
   Navigate,
@@ -17,7 +17,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router"
-import { MiniDisc, SprayDisc } from "../components/brand"
+import { BarberBadge, ServiceTicket } from "../components/brand"
 import {
   AppLink,
   BareButton,
@@ -118,7 +118,7 @@ function BookingHeader({ current }: { current: number }) {
   return (
     <header className="booking-header">
       <AppLink to="/" className="brand">
-        FADE <span>STREET</span>
+        <Scissors className="size-5" /> FADE <span>STREET</span>
       </AppLink>
       <div
         className="booking-progress"
@@ -146,9 +146,9 @@ function Summary({
   const service = services.find((item) => item.id === draft.serviceId)
   const barber = barbers.find((item) => item.id === draft.barberId)
   return (
-    <aside className="booking-summary">
-      <span className="summary-label">Now playing</span>
-      <div className={`summary-disc palette-${service?.palette || "blue"}`}>
+    <aside className={`booking-summary palette-${service?.palette || "blue"}`}>
+      <span className="summary-label">In the chair</span>
+      <div className="disc-window summary-scissors" aria-hidden="true">
         <span />
       </div>
       <Heading level={3}>Your booking</Heading>
@@ -249,10 +249,10 @@ export function ServiceStep() {
               onClick={() => update({ serviceId: service.id, slot: null })}
               key={service.id}
             >
-              <MiniDisc
+              <ServiceTicket
                 className={`palette-${service.palette}`}
-                label={service.label}
                 selected={draft.serviceId === service.id}
+                price={formatMoney(service.price)}
               >
                 <div className="choice-check">
                   {draft.serviceId === service.id ? <Check /> : null}
@@ -260,9 +260,8 @@ export function ServiceStep() {
                 <div className="choice-copy">
                   <Heading level={3}>{service.name}</Heading>
                   <p>{service.description}</p>
-                  <strong>{formatMoney(service.price)}</strong>
                 </div>
-              </MiniDisc>
+              </ServiceTicket>
             </BareButton>
           ))}
         </div>
@@ -313,7 +312,7 @@ export function BarberStep() {
           aria-pressed={draft.barberId === "any"}
           onClick={() => update({ barberId: "any", slot: null })}
         >
-          <SprayDisc accent="cyan" initials="ANY" />
+          <BarberBadge accent="cyan" initials="ANY" />
           <div>
             <Heading level={3}>First available</Heading>
             <strong>Fastest way in</strong>
@@ -332,7 +331,7 @@ export function BarberStep() {
             onClick={() => update({ barberId: barber.id, slot: null })}
             key={barber.id}
           >
-            <SprayDisc
+            <BarberBadge
               accent={barber.accent}
               initials={initials(barber.name)}
             />
@@ -414,7 +413,7 @@ export function TimeStep() {
       <Eyebrow>Step three</Eyebrow>
       <Heading level={1}>Lock your time.</Heading>
       <p className="page-intro">
-        Seven days at once. Times are 24-hour Europe/Sofia shop time.
+        Seven days at once. Times are shop time in Plovdiv (24-hour).
       </p>
       {loading ? (
         <div className="loading-panel">
@@ -730,9 +729,9 @@ export function Confirmation() {
           <Check />
         </div>
         <Eyebrow>Chair locked</Eyebrow>
-        <div className="paint-reveal">
-          <span className="paint-stroke" />
-          <SprayCan className="paint-can" />
+        <div className="cut-reveal">
+          <span className="cut-line" />
+          <Scissors className="cut-scissors" />
           <Heading level={1}>You’re on the list.</Heading>
         </div>
         <div className="receipt">
@@ -751,7 +750,7 @@ export function Confirmation() {
             </span>
           </div>
           <div>
-            <SprayDisc initials={initials(current.barberName)} size="sm" />
+            <BarberBadge initials={initials(current.barberName)} size="sm" />
             <span>
               <small>Service & barber</small>
               {current.serviceName} with {current.barberName}

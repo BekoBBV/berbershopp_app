@@ -8,7 +8,7 @@ import {
   ShieldAlert,
 } from "lucide-react"
 import { useLocation } from "react-router"
-import { SprayDisc } from "../components/brand"
+import { BarberBadge } from "../components/brand"
 import {
   AppLink,
   Button,
@@ -95,7 +95,7 @@ export function CancellationLookup() {
               <CalendarX />
             </div>
           ) : (
-            <SprayDisc initials={initials(booking.barberName)} size="lg" />
+            <BarberBadge initials={initials(booking.barberName)} size="lg" />
           )}
           <Eyebrow>Manage booking</Eyebrow>
           <Heading level={1}>
@@ -113,7 +113,7 @@ export function CancellationLookup() {
               </span>
             </div>
             <div>
-              <SprayDisc initials={initials(booking.barberName)} size="sm" />
+              <BarberBadge initials={initials(booking.barberName)} size="sm" />
               <span>
                 <small>Service</small>
                 {booking.serviceName} with {booking.barberName} ·{" "}

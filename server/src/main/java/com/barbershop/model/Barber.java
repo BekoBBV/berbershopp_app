@@ -19,7 +19,7 @@ public class Barber {
     private String specialty;
     private String bio;
     private String photoUrl;
-    /** Accent colour of the spray-can avatar: red, orange, yellow, green, cyan or purple. */
+    /** Accent colour of the barber's badge: red, orange, yellow, green, cyan or purple. */
     private String accent;
     private int sortOrder;
     private boolean active = true;

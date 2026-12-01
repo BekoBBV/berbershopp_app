@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react"
 import { useCustomer } from "../lib/customer"
 import { AppLink, Button } from "./ui"
 
-export function SprayDisc({
+/** A barber's round badge in their colour with their initials (scissors when there are none). */
+export function BarberBadge({
   accent = "cyan",
   initials,
   size = "md",
@@ -14,39 +15,39 @@ export function SprayDisc({
 }) {
   return (
     <div
-      className={`spray-disc spray-disc-${size} accent-${accent}`}
+      className={`barber-badge barber-badge-${size} accent-${accent}`}
       aria-hidden={!initials}
     >
-      <span className="spray-disc-ring">
-        <span className="spray-disc-nozzle" />
-      </span>
-      <span className="spray-disc-cap">{initials}</span>
+      {initials ? <span>{initials}</span> : <Scissors />}
     </div>
   )
 }
 
-export function MiniDisc({
+/** A service as a walk-in ticket: punched holes on both sides and a tear-off stub with the price. */
+export function ServiceTicket({
   accent = "cyan",
-  label,
+  price,
   children,
   selected = false,
   className = "",
 }: {
   accent?: string
-  label?: string
+  price: string
   children: ReactNode
   selected?: boolean
   className?: string
 }) {
   return (
     <div
-      className={`minidisc accent-${accent} ${
+      className={`ticket accent-${accent} ${
         selected ? "is-selected" : ""
       } ${className}`}
     >
-      <span className="minidisc-notch" aria-hidden="true" />
-      {label ? <span className="minidisc-label">{label}</span> : null}
-      {children}
+      <div className="ticket-body">{children}</div>
+      <div className="ticket-stub">
+        <span>One-hour slot</span>
+        <strong>{price}</strong>
+      </div>
     </div>
   )
 }
@@ -114,7 +115,7 @@ export function SiteFooter() {
     <footer className="footer">
       <div className="wrap">
         <span className="brand">
-          FADE <b>STREET</b>
+          <Scissors className="size-5" /> FADE <b>STREET</b>
         </span>
         <p>Original cuts. Plovdiv energy.</p>
         <div className="footer-links">
@@ -129,10 +130,10 @@ export function SiteFooter() {
 export function GraffitiBackdrop() {
   return (
     <div className="graffiti" aria-hidden="true">
-      <span>FS</span>
+      <span>FADES</span>
       <span>STAY SHARP</span>
-      <span>PDV</span>
-      <span>14</span>
+      <span>CUTS</span>
+      <span>#1</span>
       <span>FRESH</span>
     </div>
   )

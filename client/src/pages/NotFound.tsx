@@ -8,7 +8,7 @@ export function NotFound() {
       <div className="result-card">
         <span className="error-code">404</span>
         <Heading level={1}>Wrong street.</Heading>
-        <p>That page slipped out of the rotation.</p>
+        <p>There’s no page at this address. Check the link or head back to the shop.</p>
         <AppLink to="/" variant="primary">
           Back to the shop
         </AppLink>

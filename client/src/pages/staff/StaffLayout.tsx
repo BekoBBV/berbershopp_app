@@ -19,7 +19,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router"
-import { SprayDisc } from "../../components/brand"
+import { BarberBadge } from "../../components/brand"
 import { BareButton, Button } from "../../components/ui"
 import {
   SESSION_EXPIRED_EVENT,
@@ -106,7 +106,7 @@ function DashboardShell({
           <X />
         </BareButton>
         <div className="staff-profile">
-          <SprayDisc initials={initials(user.username)} size="sm" />
+          <BarberBadge initials={initials(user.username)} size="sm" />
           <span>
             <small>Signed in as</small>
             <strong>{user.username}</strong>
@@ -144,7 +144,7 @@ function DashboardShell({
           >
             <Menu />
           </Button>
-          <span>Fade Street / {admin ? "Admin" : "Staff"} deck</span>
+          <span>Fade Street / {admin ? "Admin" : "Staff"} area</span>
           <span className="live-dot">
             Signed in until {formatTime(session.expiresAt)}
           </span>

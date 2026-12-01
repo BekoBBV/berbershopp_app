@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { CalendarDays, Check, Plus, Trash2 } from "lucide-react"
-import { SprayDisc } from "../../components/brand"
+import { BarberBadge } from "../../components/brand"
 import {
   BareButton,
   Button,
@@ -69,7 +69,7 @@ export function BookingRows({
   if (!bookings.length)
     return (
       <div className="empty-state">
-        <SprayDisc />
+        <BarberBadge />
         <Heading level={3}>The chair is clear.</Heading>
         <p>{empty}</p>
       </div>

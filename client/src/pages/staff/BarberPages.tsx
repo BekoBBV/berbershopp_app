@@ -137,7 +137,7 @@ export function StaffHours() {
     <div className="dashboard-content">
       <div className="dashboard-heading">
         <div>
-          <Eyebrow>Set the rhythm</Eyebrow>
+          <Eyebrow>Your week</Eyebrow>
           <Heading level={1}>My hours.</Heading>
         </div>
         <Button loading={action.busy === "save"} disabled={!schedule} onClick={save}>

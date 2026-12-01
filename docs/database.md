@@ -26,7 +26,7 @@ The `_id` (ObjectId) of every document is not counted below.
 | `name` | String | yes | max 60 |
 | `description` | String | | max 300 |
 | `price` | Decimal | yes | 0–1000.00 EUR |
-| `label` | String | | max 12, e.g. "MD 01" |
+| `label` | String | | max 12, e.g. "MD 01"; from the first card design, no longer shown on the site |
 | `palette` | String | yes | a palette name (blue, sunset, lime, mint, violet) |
 | `sortOrder` | Integer | yes | menu position |
 | `active` | Boolean | yes | false = hidden from the booking page |

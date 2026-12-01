@@ -14,7 +14,10 @@ import {
 import { Feedback, Loading } from "../../features/staff/StaffUi"
 import { limits } from "../../lib/limits"
 
-/** Admin: add, edit, hide and show services (/admin/services). */
+/**
+ * Admin: add, edit, hide and show services (/admin/services). A service's "label" is no longer
+ * shown or edited (it was the MiniDisc card number); an edit sends the stored value back unchanged.
+ */
 type ServiceDraft = Pick<
   AdminService,
   "name" | "description" | "price" | "label" | "palette"
@@ -110,14 +113,6 @@ export function AdminServices() {
           error={fieldError.price}
           onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })}
         />
-        <Input
-          label="Label"
-          maxLength={limits["service.label"]}
-          placeholder="MD 06"
-          value={draft.label}
-          error={fieldError.label}
-          onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-        />
         <Select
           label="Palette"
           value={draft.palette}
@@ -196,7 +191,7 @@ export function AdminServices() {
                   {item.name} · {formatMoney(item.price)}
                 </Heading>
                 <p>
-                  {[item.label, item.palette, item.description]
+                  {[item.palette, item.description]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
