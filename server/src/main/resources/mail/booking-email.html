@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<!--
+  Booking email layout, styled like the site's confirmation page. BookingEmails fills in the
+  double-brace placeholders (every value is HTML-escaped first; rows and codeBox are built there).
+  Email apps only understand simple HTML: tables for layout and inline styles, no CSS files or
+  scripts. Oswald and Inter load where the app allows web fonts and fall back to Arial elsewhere.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>{{subject}}</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Oswald:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 0; background: #080909; }
+  a { color: #d9ff43; }
+  @media (max-width: 520px) {
+    .card { padding: 32px 22px !important; }
+    .title { font-size: 40px !important; }
+    .code { font-size: 28px !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#080909;">
+<!-- Preview line shown next to the subject in the inbox -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#080909;">{{preheader}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#080909" style="background:#080909;">
+  <tr>
+    <td align="center" style="padding:32px 14px 40px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+
+        <!-- Wordmark -->
+        <tr>
+          <td style="padding:0 4px 22px;">
+            <a href="{{websiteUrl}}" style="text-decoration:none;font-family:'Oswald','Arial Narrow',Arial,sans-serif;font-weight:700;font-size:22px;letter-spacing:-0.02em;color:#f1eee5;">FADE <span style="color:#d9ff43;">STREET</span></a>
+          </td>
+        </tr>
+
+        <!-- Card -->
+        <tr>
+          <td class="card" bgcolor="#141615" style="background:#141615;border:1px solid #3a3c3b;padding:44px 40px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+              <!-- Round mark: ✓ booked, ✕ cancelled, 24H reminder -->
+              <tr>
+                <td align="center" style="padding-bottom:22px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                      <td align="center" valign="middle" width="68" height="68" bgcolor="{{markColor}}" style="width:68px;height:68px;border-radius:50%;background:{{markColor}};font-family:'Oswald','Arial Narrow',Arial,sans-serif;font-weight:700;font-size:{{markSize}};line-height:68px;color:#080909;">{{mark}}</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <!-- Eyebrow -->
+              <tr>
+                <td align="center" style="font-family:'Inter',Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#f1eee5;padding-bottom:12px;">
+                  <span style="display:inline-block;width:24px;height:2px;background:{{accent}};vertical-align:middle;margin-right:10px;"></span>{{eyebrow}}
+                </td>
+              </tr>
+
+              <!-- Title -->
+              <tr>
+                <td align="center" class="title" style="font-family:'Oswald','Arial Narrow',Arial,sans-serif;font-weight:700;font-size:52px;line-height:1;letter-spacing:-0.01em;text-transform:uppercase;color:#f1eee5;padding-bottom:16px;">{{title}}</td>
+              </tr>
+
+              <!-- Dashed cut line -->
+              <tr>
+                <td style="border-top:2px dashed {{accent}};font-size:0;line-height:0;height:1px;">&nbsp;</td>
+              </tr>
+
+              <!-- Greeting -->
+              <tr>
+                <td align="center" style="font-family:'Inter',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#c9cbc5;padding:22px 0 6px;">{{intro}}</td>
+              </tr>
+
+              <!-- Booking details -->
+              <tr>
+                <td style="padding-top:14px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #3a3c3b;">
+                    {{rows}}
+                  </table>
+                </td>
+              </tr>
+
+              {{codeBox}}
+
+              <!-- Button -->
+              <tr>
+                <td align="center" style="padding-top:30px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                      <td bgcolor="#d9ff43" style="background:#d9ff43;">
+                        <a href="{{buttonUrl}}" style="display:inline-block;padding:15px 30px;font-family:'Inter',Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:#080909;text-decoration:none;">{{buttonLabel}} &rarr;</a>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <!-- Note under the button -->
+              <tr>
+                <td align="center" style="font-family:'Inter',Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#9b9e98;padding-top:18px;">{{footnote}}</td>
+              </tr>
+
+            </table>
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td align="center" style="font-family:'Inter',Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;color:#9b9e98;padding:24px 10px 0;">
+            <strong style="color:#f1eee5;">{{shopName}}</strong> &middot; {{shopAddress}} &middot; {{shopPhone}}<br>
+            You're getting this email because this address was used for a booking at {{shopName}}.
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
