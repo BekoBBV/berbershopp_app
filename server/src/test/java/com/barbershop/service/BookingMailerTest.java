@@ -54,7 +54,9 @@ class BookingMailerTest extends IntegrationTest {
         assertThat(SentMail.text(confirmation))
                 .contains("Hi Ivan", booking.code(), "Skin Fade with Nia Banks", "€34", "2 hours", "/cancel");
         assertThat(SentMail.html(confirmation))
-                .contains("You&#39;re on the list.", booking.code(), "Skin Fade with Nia Banks", "€34", "/cancel", "Manage booking");
+                .contains("You&#39;re on the list.", booking.code(), "Skin Fade with Nia Banks", "€34", "/cancel", "Manage booking",
+                        "cid:scissors");
+        assertThat(SentMail.hasInline(confirmation, "scissors")).isTrue(); // the wordmark's scissors icon
 
         bookingService.cancel(booking.code(), "0888123456", "mail-test");
         verify(mailSender, timeout(2000).times(2)).send(sent.capture());

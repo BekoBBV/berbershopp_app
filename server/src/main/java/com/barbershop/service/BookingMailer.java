@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -29,6 +30,8 @@ import jakarta.mail.internet.MimeMessage;
 public class BookingMailer {
 
     private static final Logger log = LoggerFactory.getLogger(BookingMailer.class);
+    /** The site's scissors icon (lucide "scissors", ISC licence), shown in front of the wordmark */
+    private static final ClassPathResource SCISSORS = new ClassPathResource("mail/scissors.png");
 
     private final ObjectProvider<JavaMailSender> sender;
     private final BookingEmails emails;
@@ -72,6 +75,9 @@ public class BookingMailer {
             helper.setTo(to);
             helper.setSubject(email.subject());
             helper.setText(email.text(), email.html());
+            // The scissors in front of the wordmark travel inside the email, so they show even when
+            // a mail app blocks images from websites
+            helper.addInline("scissors", SCISSORS, "image/png");
             mail.send(message);
             log.info("Sent email \"{}\"", email.subject());
             return true;

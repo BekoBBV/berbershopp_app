@@ -44,6 +44,26 @@ public final class SentMail {
         return part(message, "text/html");
     }
 
+    /** Whether the email carries an inline image with this content id (used as cid:... in the HTML) */
+    public static boolean hasInline(MimeMessage message, String contentId) throws Exception {
+        message.saveChanges();
+        return findInline(message, "<" + contentId + ">");
+    }
+
+    private static boolean findInline(Part part, String contentId) throws Exception {
+        if (part instanceof jakarta.mail.internet.MimePart mime && contentId.equals(mime.getContentID())) {
+            return true;
+        }
+        if (part.getContent() instanceof MimeMultipart multipart) {
+            for (int i = 0; i < multipart.getCount(); i++) {
+                if (findInline(multipart.getBodyPart(i), contentId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static String part(Part part, String type) throws Exception {
         Object content = part.getContent();
         if (content instanceof MimeMultipart multipart) {
