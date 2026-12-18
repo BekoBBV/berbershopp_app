@@ -40,19 +40,29 @@ import com.barbershop.util.SlidingWindowCounter;
 /**
  * Sign-in for everyone (staff with a username, customers with their email) and customer sign-up.
  * A token is valid for app.auth.token-lifetime (12 h).
- * Guessing is slowed down twice: one visitor (IP address) gets 10 failed sign-ins per 15 minutes
- * across all usernames, and one username is blocked for 5 minutes after 5 wrong passwords. The
- * username block is short so that someone trying on purpose can't keep a barber locked out for long.
- * One visitor can create at most app.limits.signups-per-hour accounts per hour.
+ * Guessing is slowed down three times:
+ * - one visitor (IP address) gets 10 failed sign-ins per 15 minutes, across all usernames;
+ * - 5 wrong passwords for one username block that username on that visitor's device for 5 minutes.
+ *   Other devices can still sign in, so nobody can lock the admin or a barber out by typing wrong
+ *   passwords for their username;
+ * - 100 wrong passwords for one username in 15 minutes, from any devices, block it everywhere until
+ *   they get older. That stops guessing from many addresses at once; reaching it takes at least 10
+ *   addresses (each gets 10 failed sign-ins per 15 minutes).
+ * One visitor can create at most app.limits.signups-per-hour accounts per hour, and gets at most
+ * 10 "there's already an account with this email" answers per hour, so nobody can test email after
+ * email to find out who has an account.
  */
 @Service
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
-    static final int MAX_FAILED_PER_USERNAME = 5;
-    private static final Duration USERNAME_WINDOW = Duration.ofMinutes(5);
+    static final int MAX_FAILED_PER_USERNAME_ON_DEVICE = 5;
+    private static final Duration USERNAME_ON_DEVICE_WINDOW = Duration.ofMinutes(5);
+    static final int MAX_FAILED_PER_USERNAME = 100;
+    private static final Duration USERNAME_WINDOW = Duration.ofMinutes(15);
     static final int MAX_FAILED_PER_VISITOR = 10;
     private static final Duration VISITOR_WINDOW = Duration.ofMinutes(15);
+    static final int MAX_TAKEN_EMAILS_PER_VISITOR = 10;
 
     private final UserRepository users;
     private final BarberRepository barbers;
@@ -62,9 +72,11 @@ public class AuthService {
     private final Clock clock;
     private final Duration tokenLifetime;
     private final int maxSignupsPerHour;
+    private final SlidingWindowCounter failedByUsernameOnDevice;
     private final SlidingWindowCounter failedByUsername;
     private final SlidingWindowCounter failedByVisitor;
     private final SlidingWindowCounter signupsByVisitor;
+    private final SlidingWindowCounter takenEmailsByVisitor;
     /** Checked when the username does not exist, so a wrong username takes as long as a wrong password. */
     private final String dummyHash;
 
@@ -80,26 +92,36 @@ public class AuthService {
         this.clock = clock;
         this.tokenLifetime = tokenLifetime;
         this.maxSignupsPerHour = maxSignupsPerHour;
+        this.failedByUsernameOnDevice = new SlidingWindowCounter(USERNAME_ON_DEVICE_WINDOW, clock);
         this.failedByUsername = new SlidingWindowCounter(USERNAME_WINDOW, clock);
         this.failedByVisitor = new SlidingWindowCounter(VISITOR_WINDOW, clock);
         this.signupsByVisitor = new SlidingWindowCounter(Duration.ofHours(1), clock);
+        this.takenEmailsByVisitor = new SlidingWindowCounter(Duration.ofHours(1), clock);
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
     /** @param visitor the caller's IP address */
     public LoginResponse login(String username, String password, String visitor) {
         String key = normalize(username);
+        // A visitor's address never contains "|", so each (username, address) pair gets its own key
+        String onDevice = key + "|" + visitor;
         if (failedByVisitor.count(visitor) >= MAX_FAILED_PER_VISITOR) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
                     "Too many failed sign-ins from this device. Please wait 15 minutes and try again.");
         }
-        if (failedByUsername.count(key) >= MAX_FAILED_PER_USERNAME) {
+        if (failedByUsernameOnDevice.count(onDevice) >= MAX_FAILED_PER_USERNAME_ON_DEVICE) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
                     "Too many wrong passwords for this account. Please wait 5 minutes and try again.");
+        }
+        if (failedByUsername.count(key) >= MAX_FAILED_PER_USERNAME) {
+            log.warn("Sign-in for '{}' paused: {} wrong passwords in 15 minutes", key, MAX_FAILED_PER_USERNAME);
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_ATTEMPTS,
+                    "Too many wrong passwords for this account. Please wait 15 minutes and try again.");
         }
         User user = users.findByUsername(key).filter(this::canSignIn).orElse(null);
         boolean passwordOk = passwordEncoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !passwordOk) {
+            failedByUsernameOnDevice.record(onDevice);
             failedByUsername.record(key);
             failedByVisitor.record(visitor);
             log.info("Failed login for '{}' from {}", key, visitor);
@@ -123,12 +145,21 @@ public class AuthService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_SUBMISSIONS,
                     "Several accounts were created from this device already. Please try again in an hour.");
         }
+        // Refuses every sign-up, not only taken emails, or the refusal itself would give the answer away
+        if (takenEmailsByVisitor.count(visitor) >= MAX_TAKEN_EMAILS_PER_VISITOR) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_SUBMISSIONS,
+                    "Too many sign-up attempts from this device. Please try again in an hour.");
+        }
         try {
             PhoneNumbers.normalize(request.phone());
         } catch (IllegalArgumentException e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PHONE, "Please enter a valid phone number");
         }
         String email = normalize(request.email());
+        // Before the password is hashed (the slow part), so a taken email costs the server almost nothing
+        if (users.findByUsername(email).isPresent()) {
+            throw emailTaken(visitor);
+        }
         User user = new User(email, passwordEncoder.encode(request.password()), Role.USER, null);
         user.setName(request.name().trim());
         user.setEmail(email);
@@ -137,13 +168,10 @@ public class AuthService {
         user.setCreatedAt(now);
         user.setLastLoginAt(now);
         user.setLoginCount(1);
-        if (users.findByUsername(email).isPresent()) {
-            throw emailTaken();
-        }
         try {
             users.save(user);
         } catch (DuplicateKeyException e) {
-            throw emailTaken(); // registered at the same moment
+            throw emailTaken(visitor); // registered at the same moment
         }
         signupsByVisitor.record(visitor);
         log.info("New customer account {}", email);
@@ -183,7 +211,9 @@ public class AuthService {
         return user;
     }
 
-    private static ApiException emailTaken() {
+    /** Counted per visitor, so one device can't check address after address (see MAX_TAKEN_EMAILS_PER_VISITOR). */
+    private ApiException emailTaken(String visitor) {
+        takenEmailsByVisitor.record(visitor);
         return new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT,
                 "There's already an account with this email. Please sign in instead.");
     }
@@ -225,8 +255,10 @@ public class AuthService {
 
     @Scheduled(fixedRate = 15 * 60 * 1000)
     public void purgeExpired() {
+        failedByUsernameOnDevice.purgeExpired();
         failedByUsername.purgeExpired();
         failedByVisitor.purgeExpired();
         signupsByVisitor.purgeExpired();
+        takenEmailsByVisitor.purgeExpired();
     }
 }

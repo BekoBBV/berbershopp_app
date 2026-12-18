@@ -42,7 +42,7 @@ Every error is a JSON problem detail with a stable `code` the frontend can react
 | `BOOKING_NOT_ACTIVE` | 409 | The booking is no longer booked (cancelled, done, …) |
 | `CANCELLATION_CLOSED` | 409 | Less than 2 hours before the appointment |
 | `CONFLICT` | 409 | Clashes with current data, e.g. deactivating a barber with upcoming bookings, a username or email that is taken, or a booking someone else just changed |
-| `TOO_MANY_ATTEMPTS` | 429 | 5 wrong code/phone lookups from one visitor in 15 minutes; 10 failed sign-ins from one visitor in 15 minutes; or 5 wrong passwords for one username in 5 minutes |
+| `TOO_MANY_ATTEMPTS` | 429 | 5 wrong code/phone lookups from one visitor in 15 minutes; 10 failed sign-ins from one visitor in 15 minutes; 5 wrong passwords for one username from one visitor in 5 minutes; or 100 wrong passwords for one username from any visitors in 15 minutes |
 | `TOO_MANY_SUBMISSIONS` | 429 | More than 3 reviews, 5 messages, 10 bookings or 5 new accounts per visitor per hour |
 | `INVALID_LOGIN` | 401 | Wrong username / email or password |
 | `UNAUTHORIZED` | 401 | Missing, expired or invalid token |
@@ -98,7 +98,7 @@ type Booking = {
 | `POST /auth/register` | `{ name, phone, email, password (8+) }` | `201`, same as sign in (the new customer is signed in). `409 CONFLICT` if the email already has an account |
 | `GET /auth/me` | | `{ username, role, barberId, name }` |
 
-Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/**` and `/account/**` call. It is valid for 12 hours. Usernames and emails are not case-sensitive. One visitor can create 5 accounts per hour (`429 TOO_MANY_SUBMISSIONS`). A token stops working as soon as its login is deleted or blocked, its password is reset, or its role or barber changes; a new account that reuses a deleted account's email never inherits the old tokens. One visitor gets 10 failed sign-ins per 15 minutes, and a username is blocked for 5 minutes after 5 wrong passwords.
+Send the token as `Authorization: Bearer <token>` on every `/staff/**`, `/admin/**` and `/account/**` call. It is valid for 12 hours. Usernames and emails are not case-sensitive. One visitor can create 5 accounts per hour, and gets at most 10 "already an account with this email" answers (`409`) per hour; after that every sign-up from them gets `429 TOO_MANY_SUBMISSIONS` for the hour. A token stops working as soon as its login is deleted or blocked, its password is reset, or its role or barber changes; a new account that reuses a deleted account's email never inherits the old tokens. One visitor gets 10 failed sign-ins per 15 minutes; 5 wrong passwords block that username for that visitor for 5 minutes (other visitors can still sign in); 100 wrong passwords for one username from any visitors block it for 15 minutes.
 
 ## Customer account (`/account/**`, role USER)
 

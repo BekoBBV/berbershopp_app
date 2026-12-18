@@ -59,23 +59,49 @@ class AuthApiTest extends ApiTest {
     }
 
     @Test
-    void fiveWrongPasswordsBlockTheUsernameFor5Minutes() throws Exception {
+    void fiveWrongPasswordsBlockTheUsernameOnThatDeviceFor5Minutes() throws Exception {
         createBarberLogin("test-rook", "Rook");
         for (int i = 0; i < 5; i++) {
             login("test-rook", "wrong-password").andExpect(status().isUnauthorized());
         }
-        // Even the right password is refused while blocked
+        // Even the right password is refused on this device while blocked...
         login("test-rook", "barber-password")
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
-
-        // The block is per username, not per device: someone else is refused too...
-        loginFrom("10.9.9.9", "test-rook", "barber-password").andExpect(status().isTooManyRequests());
-        // ...but only for 5 minutes
         clock.advance(Duration.ofMinutes(4));
         login("test-rook", "barber-password").andExpect(status().isTooManyRequests());
+        // ...but only for 5 minutes
         clock.advance(Duration.ofMinutes(2));
         login("test-rook", "barber-password").andExpect(status().isOk());
+    }
+
+    @Test
+    void someoneTypingWrongPasswordsCantLockTheRealPersonOut() throws Exception {
+        createBarberLogin("test-melo", "Melo");
+        for (int i = 0; i < 5; i++) {
+            loginFrom("10.9.9.9", "test-melo", "wrong-password").andExpect(status().isUnauthorized());
+        }
+        loginFrom("10.9.9.9", "test-melo", "barber-password").andExpect(status().isTooManyRequests());
+        // The barber, on their own device, signs in as usual
+        login("test-melo", "barber-password").andExpect(status().isOk());
+    }
+
+    @Test
+    void guessingFromManyDevicesBlocksTheUsernameEverywhereFor15Minutes() throws Exception {
+        createBarberLogin("test-sol2", "Sol");
+        // 100 wrong passwords from 25 addresses, 4 each: under every per-device limit
+        for (int device = 0; device < 25; device++) {
+            for (int i = 0; i < 4; i++) {
+                loginFrom("10.200.0." + (device + 1), "test-sol2", "wrong-password").andExpect(status().isUnauthorized());
+            }
+        }
+        // Now even the right password from a new device is refused...
+        loginFrom("10.201.0.1", "test-sol2", "barber-password")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("Too many wrong passwords for this account. Please wait 15 minutes and try again."));
+        // ...until the wrong tries are older than 15 minutes
+        clock.advance(Duration.ofMinutes(16));
+        loginFrom("10.201.0.1", "test-sol2", "barber-password").andExpect(status().isOk());
     }
 
     @Test

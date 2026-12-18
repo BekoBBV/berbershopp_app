@@ -204,6 +204,22 @@ class AccountApiTest extends ApiTest {
     }
 
     @Test
+    void oneVisitorGetsTenTakenEmailAnswersPerHour() throws Exception {
+        customer("test-known@example.com");
+        for (int i = 0; i < 10; i++) {
+            register("Alex", "0888 123 456", "test-known@example.com", "customer-password").andExpect(status().isConflict());
+        }
+        // Then every sign-up from this device is refused, taken email or not, so the refusal gives nothing away
+        register("Alex", "0888 123 456", "test-known@example.com", "customer-password")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_SUBMISSIONS"));
+        register("Alex", "0888 123 456", "test-unknown@example.com", "customer-password")
+                .andExpect(status().isTooManyRequests());
+        clock.advance(Duration.ofMinutes(61));
+        customer("test-unknown@example.com");
+    }
+
+    @Test
     void oneVisitorCanCreateFiveAccountsPerHour() throws Exception {
         for (int i = 1; i <= 5; i++) {
             customer("test-many" + i + "@example.com");
